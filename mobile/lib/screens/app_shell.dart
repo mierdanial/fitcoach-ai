@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_service.dart';
+import '../core/theme/app_theme.dart';
 import '../state/fitcoach_controller.dart';
-
+import '../state/navigation_controller.dart';
+import '../widgets/fc_ui.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 import 'plan_screen.dart';
@@ -12,23 +14,15 @@ import 'dashboard_screen.dart';
 import 'coach_screen.dart';
 
 class AppShell extends ConsumerStatefulWidget {
-  const AppShell({
-    super.key,
-  });
-
+  const AppShell({super.key});
   @override
-  ConsumerState<AppShell> createState() =>
-      _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState
-    extends ConsumerState<AppShell> {
-  int currentIndex = 0;
-
-  final AuthService _authService =
-      AuthService();
-
-  final screens = const [
+class _AppShellState extends ConsumerState<AppShell> {
+  final _authService = AuthService();
+  final _visited = <int>{0};
+  static const _screens = [
     HomeScreen(),
     ProfileScreen(),
     PlanScreen(),
@@ -36,409 +30,246 @@ class _AppShellState
     DashboardScreen(),
     CoachScreen(),
   ];
+  static const _labels = [
+    'Home',
+    'Profile',
+    'Training plans',
+    'Workout log',
+    'Progress',
+    'AI Coach',
+  ];
+  static const _icons = [
+    Icons.home_outlined,
+    Icons.person_outline,
+    Icons.fitness_center,
+    Icons.add_circle_outline,
+    Icons.bar_chart_rounded,
+    Icons.auto_awesome,
+  ];
+  static const _bottomPages = [0, 2, 5, 4, 1];
 
-  Future<void> _logout() async {
-    final shouldLogout =
-        await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text(
-            'Sign Out',
-          ),
-          content: const Text(
-            'Are you sure you want to sign out of FitCoach AI?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  false,
-                );
-              },
-              child: const Text(
-                'Cancel',
-              ),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  true,
-                );
-              },
-              child: const Text(
-                'Sign Out',
-              ),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (shouldLogout != true) {
+  void _navigate(int index, FitCoachState state) {
+    final reason = index == 2 && !state.hasProfile
+        ? 'Complete your profile to build a training plan.'
+        : index == 5 && !state.hasPlan
+            ? 'Generate your training plan to start coaching.'
+            : null;
+    if (reason != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(reason)));
+      ref.read(navigationProvider.notifier).goTo(state.hasProfile ? 2 : 1);
       return;
     }
+    ref.read(navigationProvider.notifier).goTo(index);
+  }
 
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text(
+          'Are you sure you want to sign out of FitCoach AI?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     try {
       await _authService.logout();
-
-      // No Navigator command is needed here.
-      //
-      // AuthGate is listening to Firebase
-      // authentication state and will
-      // automatically show LoginScreen.
     } catch (error) {
-      if (!mounted) {
-        return;
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Unable to sign out.\n$error')));
       }
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(
-        SnackBar(
-          content: Text(
-            'Unable to sign out.\n$error',
-          ),
-        ),
-      );
     }
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
-    final appState = ref.watch(
-      fitCoachProvider,
-    );
-
-    final firebaseUser =
-        _authService.currentUser;
-
-    return appState.when(
+  Widget build(BuildContext context) {
+    final asyncState = ref.watch(fitCoachProvider);
+    final requested = ref.watch(navigationProvider);
+    return asyncState.when(
       loading: () =>
-          const Scaffold(
-        body: Center(
-          child:
-              CircularProgressIndicator(),
-        ),
-      ),
-
-      error: (error, stack) =>
-          Scaffold(
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (error, _) => Scaffold(
         body: Center(
           child: Padding(
-            padding:
-                const EdgeInsets.all(
-              24,
-            ),
-            child: Text(
-              'Unable to initialise FitCoach AI.\n$error',
-              textAlign:
-                  TextAlign.center,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const FcIconTile(Icons.cloud_off_outlined),
+                const SizedBox(height: 16),
+                Text(
+                  'Unable to initialise FitCoach AI.\n$error',
+                  textAlign: TextAlign.center,
+                ),
+                TextButton(
+                  onPressed: () => ref.invalidate(fitCoachProvider),
+                  child: const Text('Try again'),
+                ),
+              ],
             ),
           ),
         ),
       ),
-
       data: (state) {
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text(
-              'FitCoach AI',
-            ),
-          ),
-
-          drawer: NavigationDrawer(
-            selectedIndex:
-                currentIndex,
-
-            onDestinationSelected:
-                (index) {
-              final allowed =
-                  switch (index) {
-                2 =>
-                  state.hasProfile,
-                4 =>
-                  state.hasWorkouts,
-                5 =>
-                  state.hasPlan,
-                _ => true,
-              };
-
-              if (!allowed) {
-                Navigator.pop(
-                  context,
-                );
-
-                ScaffoldMessenger
-                    .of(context)
-                    .showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _lockedMessage(
-                        index,
-                      ),
-                    ),
+        final current = requested < 0 || requested >= _screens.length
+            ? 0
+            : requested == 2 && !state.hasProfile
+                ? 1
+                : requested == 5 && !state.hasPlan
+                    ? (state.hasProfile ? 2 : 1)
+                    : requested;
+        _visited.add(current);
+        final user = _authService.currentUser;
+        return FcBackground(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              title: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const FcBrandMark(size: 28),
+                  const SizedBox(width: 10),
+                  Flexible(
+                      child: Text(
+                          current == 0 ? 'FitCoach AI' : _labels[current],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis)),
+                ],
+              ),
+              actions: [
+                IconButton(
+                  tooltip: 'AI Coach',
+                  onPressed: () => _navigate(5, state),
+                  icon: const Icon(
+                    Icons.auto_awesome,
+                    color: FitCoachColors.purple,
                   ),
-                );
-
-                return;
-              }
-
-              setState(() {
-                currentIndex =
-                    index;
-              });
-
-              Navigator.pop(
-                context,
-              );
-            },
-
-            children: [
-              Padding(
-                padding:
-                    const EdgeInsets
-                        .fromLTRB(
-                  24,
-                  28,
-                  16,
-                  12,
                 ),
-                child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment
-                          .start,
-                  children: [
-                    const Row(
-                      children: [
-                        CircleAvatar(
-                          child: Icon(
-                            Icons
-                                .fitness_center,
-                          ),
-                        ),
-                        SizedBox(
-                          width: 12,
-                        ),
-                        Expanded(
-                          child: Text(
-                            'FitCoach AI',
-                            style:
-                                TextStyle(
-                              fontSize:
-                                  20,
-                              fontWeight:
-                                  FontWeight
-                                      .bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(
-                      height: 20,
-                    ),
-
-                    Text(
-                      firebaseUser
-                              ?.email ??
-                          'Signed in',
-                      style:
-                          Theme.of(
-                                context,
-                              )
-                              .textTheme
-                              .bodyMedium,
-                    ),
-
-                    const SizedBox(
-                      height: 6,
-                    ),
-
-                    Row(
-                      children: [
-                        Icon(
-                          firebaseUser
-                                      ?.emailVerified ==
-                                  true
-                              ? Icons
-                                  .verified
-                              : Icons
-                                  .info_outline,
-                          size: 16,
-                        ),
-
-                        const SizedBox(
-                          width: 6,
-                        ),
-
-                        Text(
-                          firebaseUser
-                                      ?.emailVerified ==
-                                  true
-                              ? 'Email verified'
-                              : 'Email not verified',
-                          style:
-                              Theme.of(
-                                    context,
-                                  )
-                                  .textTheme
-                                  .bodySmall,
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(
-                      height: 16,
-                    ),
-
-                    Text(
-                      'SPORT SCIENCE · LLM + RAG',
-                      style:
-                          Theme.of(
-                                context,
-                              )
-                              .textTheme
-                              .labelSmall,
-                    ),
-                  ],
+                const SizedBox(width: 8),
+              ],
+            ),
+            drawer: NavigationDrawer(
+              selectedIndex: current,
+              onDestinationSelected: (index) {
+                Navigator.pop(context);
+                _navigate(index, state);
+              },
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const FcBrandMark(size: 52),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Your stronger self.',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(user?.email ?? 'Signed in'),
+                      const SizedBox(height: 8),
+                      Text(
+                        user?.emailVerified == true
+                            ? 'Email verified'
+                            : 'Email not verified',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                for (var i = 0; i < _labels.length; i++)
+                  NavigationDrawerDestination(
+                    icon: Icon(_icons[i]),
+                    label: Text(_labels[i]),
+                  ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.logout),
+                  title: const Text('Sign out'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _logout();
+                  },
+                ),
+              ],
+            ),
+            body: SafeArea(
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: IndexedStack(
+                    index: current,
+                    children: [
+                      for (var i = 0; i < _screens.length; i++)
+                        if (_visited.contains(i) &&
+                            (i != 2 || state.hasProfile) &&
+                            (i != 5 || state.hasPlan))
+                          _screens[i]
+                        else
+                          const SizedBox.shrink(),
+                    ],
+                  ),
                 ),
               ),
-
-              const Divider(),
-
-              const NavigationDrawerDestination(
-                icon: Icon(
-                  Icons.home_outlined,
-                ),
-                selectedIcon:
-                    Icon(
-                  Icons.home,
-                ),
-                label: Text(
-                  'Home',
-                ),
+            ),
+            bottomNavigationBar: Container(
+              decoration: const BoxDecoration(
+                gradient: FitCoachColors.cardGradient,
+                border: Border(top: BorderSide(color: FitCoachColors.border)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
-
-              const NavigationDrawerDestination(
-                icon: Icon(
-                  Icons.person_outline,
-                ),
-                selectedIcon:
-                    Icon(
-                  Icons.person,
-                ),
-                label: Text(
-                  'Profile',
-                ),
+              child: NavigationBar(
+                selectedIndex: _bottomPages.contains(current)
+                    ? _bottomPages.indexOf(current)
+                    : 1,
+                onDestinationSelected: (index) =>
+                    _navigate(_bottomPages[index], state),
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: 'Home',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.fitness_center),
+                    label: 'Workouts',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.auto_awesome_outlined),
+                    selectedIcon: Icon(Icons.auto_awesome),
+                    label: 'Coach',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.bar_chart_rounded),
+                    label: 'Progress',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.person_outline),
+                    selectedIcon: Icon(Icons.person),
+                    label: 'Profile',
+                  ),
+                ],
               ),
-
-              const NavigationDrawerDestination(
-                icon: Icon(
-                  Icons.bolt_outlined,
-                ),
-                selectedIcon:
-                    Icon(
-                  Icons.bolt,
-                ),
-                label: Text(
-                  'Plan Generator',
-                ),
-              ),
-
-              const NavigationDrawerDestination(
-                icon: Icon(
-                  Icons
-                      .fitness_center,
-                ),
-                label: Text(
-                  'Workout Log',
-                ),
-              ),
-
-              const NavigationDrawerDestination(
-                icon: Icon(
-                  Icons
-                      .analytics_outlined,
-                ),
-                selectedIcon:
-                    Icon(
-                  Icons.analytics,
-                ),
-                label: Text(
-                  'Dashboard',
-                ),
-              ),
-
-              const NavigationDrawerDestination(
-                icon: Icon(
-                  Icons
-                      .smart_toy_outlined,
-                ),
-                selectedIcon:
-                    Icon(
-                  Icons.smart_toy,
-                ),
-                label: Text(
-                  'AI Coach',
-                ),
-              ),
-
-              const Divider(),
-
-              ListTile(
-                leading:
-                    const Icon(
-                  Icons.logout,
-                ),
-                title:
-                    const Text(
-                  'Sign Out',
-                ),
-                onTap: () {
-                  Navigator.pop(
-                    context,
-                  );
-
-                  _logout();
-                },
-              ),
-
-              const SizedBox(
-                height: 12,
-              ),
-            ],
-          ),
-
-          body: SafeArea(
-            child:
-                screens[
-                    currentIndex],
+            ),
           ),
         );
       },
     );
-  }
-
-  String _lockedMessage(
-    int index,
-  ) {
-    return switch (index) {
-      2 =>
-        'Complete your profile first.',
-
-      4 =>
-        'Log a workout first.',
-
-      5 =>
-        'Generate your training plan first.',
-
-      _ =>
-        'This section is locked.',
-    };
   }
 }

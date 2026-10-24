@@ -7,29 +7,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import '../state/fitcoach_controller.dart';
 import '../widgets/fc_card.dart';
+import '../widgets/fc_ui.dart';
 
-class CoachScreen
-    extends ConsumerStatefulWidget {
-  const CoachScreen({
-    super.key,
-  });
+class CoachScreen extends ConsumerStatefulWidget {
+  const CoachScreen({super.key});
 
   @override
-  ConsumerState<CoachScreen>
-      createState() {
+  ConsumerState<CoachScreen> createState() {
     return _CoachScreenState();
   }
 }
 
-class _CoachScreenState
-    extends ConsumerState<CoachScreen> {
-  final TextEditingController input =
-      TextEditingController();
+class _CoachScreenState extends ConsumerState<CoachScreen> {
+  final TextEditingController input = TextEditingController();
 
   bool sending = false;
+  final _scroll = ScrollController();
 
-  static const List<String>
-      suggestions = [
+  static const List<String> suggestions = [
     'How do I know when to increase my weights?',
     'I hit a plateau. What should I change?',
     'What should I eat before training?',
@@ -40,500 +35,247 @@ class _CoachScreenState
   @override
   void dispose() {
     input.dispose();
+    _scroll.dispose();
 
     super.dispose();
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
-    final asyncState =
-        ref.watch(
-      fitCoachProvider,
-    );
-
+  Widget build(BuildContext context) {
+    final asyncState = ref.watch(fitCoachProvider);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return asyncState.when(
-      loading: () {
-        return const Center(
-          child:
-              CircularProgressIndicator(),
-        );
-      },
-
-      error: (error, stackTrace) {
-        return Center(
-          child: Padding(
-            padding:
-                const EdgeInsets.all(
-              24,
-            ),
-            child: Text(
-              'Unable to load AI Coach.\n\n$error',
-              textAlign:
-                  TextAlign.center,
-            ),
-          ),
-        );
-      },
-
-      data: (state) {
-        return Column(
-          children: [
-            // ------------------------------------------
-            // CONTEXT STATUS
-            // ------------------------------------------
-
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Unable to load AI Coach.\n$error'),
+        ),
+      ),
+      data: (state) => Column(
+        children: [
+          if (!keyboardOpen) ...[
             Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                8,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: FcCard(
+                padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
-                    _contextStatus(
-                      '👤',
-                      'Profile',
-                      state.hasProfile,
-                    ),
-
-                    _contextStatus(
-                      '⚡',
-                      'Plan',
-                      state.hasPlan,
-                    ),
-
-                    _contextStatus(
-                      '📋',
-                      '${state.workouts.length}',
-                      state
-                          .workouts
-                          .isNotEmpty,
-                    ),
-
-                    _contextStatus(
-                      '🤖',
-                      'Online',
-                      true,
+                    const FcIconTile(Icons.auto_awesome, size: 42),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'A coach that knows you.',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${state.hasProfile ? 'Profile ready' : 'No profile'} · ${state.hasPlan ? 'Plan ready' : 'No plan'} · ${state.workouts.length} entries',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-
-            // ------------------------------------------
-            // SUGGESTED QUESTIONS
-            // ------------------------------------------
-
             SizedBox(
               height: 48,
               child: ListView(
-                scrollDirection:
-                    Axis.horizontal,
-                padding:
-                    const EdgeInsets.symmetric(
-                  horizontal: 16,
-                ),
-                children: suggestions
-                    .map(
-                      (question) =>
-                          Padding(
-                        padding:
-                            const EdgeInsets
-                                .only(
-                          right: 6,
-                        ),
-                        child:
-                            ActionChip(
-                          label:
-                              Text(
-                            question,
-                          ),
-                          onPressed:
-                              sending
-                                  ? null
-                                  : () {
-                                      _send(
-                                        question,
-                                      );
-                                    },
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
-
-            const SizedBox(
-              height: 4,
-            ),
-
-            // ------------------------------------------
-            // CHAT HISTORY
-            // ------------------------------------------
-
-            Expanded(
-              child:
-                  state.chatHistory.isEmpty
-                      ? const _CoachWelcome()
-                      : ListView.builder(
-                          padding:
-                              const EdgeInsets
-                                  .all(
-                            16,
-                          ),
-                          itemCount: state
-                                  .chatHistory
-                                  .length +
-                              (sending
-                                  ? 1
-                                  : 0),
-                          itemBuilder:
-                              (
-                            context,
-                            index,
-                          ) {
-                            if (index ==
-                                    state
-                                        .chatHistory
-                                        .length &&
-                                sending) {
-                              return const Align(
-                                alignment:
-                                    Alignment
-                                        .centerLeft,
-                                child:
-                                    Padding(
-                                  padding:
-                                      EdgeInsets
-                                          .all(
-                                    12,
-                                  ),
-                                  child:
-                                      Row(
-                                    mainAxisSize:
-                                        MainAxisSize
-                                            .min,
-                                    children: [
-                                      SizedBox(
-                                        width:
-                                            20,
-                                        height:
-                                            20,
-                                        child:
-                                            CircularProgressIndicator(
-                                          strokeWidth:
-                                              2,
-                                        ),
-                                      ),
-                                      SizedBox(
-                                        width:
-                                            10,
-                                      ),
-                                      Text(
-                                        'FitCoach is thinking...',
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }
-
-                            final message =
-                                state
-                                        .chatHistory[
-                                    index];
-
-                            final role =
-                                message['role']
-                                    ?.toString();
-
-                            final content =
-                                message['content']
-                                        ?.toString() ??
-                                    '';
-
-                            final isUser =
-                                role == 'user';
-
-                            return Align(
-                              alignment: isUser
-                                  ? Alignment
-                                      .centerRight
-                                  : Alignment
-                                      .centerLeft,
-                              child:
-                                  Container(
-                                constraints:
-                                    const BoxConstraints(
-                                  maxWidth:
-                                      600,
-                                ),
-                                margin:
-                                    const EdgeInsets
-                                        .only(
-                                  bottom: 10,
-                                ),
-                                padding:
-                                    const EdgeInsets
-                                        .all(
-                                  14,
-                                ),
-                                decoration:
-                                    BoxDecoration(
-                                  color: isUser
-                                      ? FitCoachColors
-                                          .input
-                                      : FitCoachColors
-                                          .surface,
-                                  borderRadius:
-                                      BorderRadius
-                                          .circular(
-                                    16,
-                                  ),
-                                  border:
-                                      Border.all(
-                                    color:
-                                        FitCoachColors
-                                            .border,
-                                  ),
-                                ),
-                                child: isUser
-                                    ? Text(
-                                        content,
-                                      )
-                                    : MarkdownBody(
-                                        data:
-                                            content,
-                                      ),
-                              ),
-                            );
-                          },
-                        ),
-            ),
-
-            // ------------------------------------------
-            // RAG EVIDENCE
-            // ------------------------------------------
-
-            if (state
-                .coachSources
-                .isNotEmpty)
-              Container(
-                decoration:
-                    const BoxDecoration(
-                  border: Border(
-                    top: BorderSide(
-                      color:
-                          FitCoachColors
-                              .border,
-                    ),
-                  ),
-                ),
-                child:
-                    ExpansionTile(
-                  leading:
-                      const Icon(
-                    Icons
-                        .menu_book_outlined,
-                  ),
-                  title:
-                      const Text(
-                    'Evidence used for latest answer',
-                  ),
-                  subtitle: Text(
-                    '${state.coachSources.length} RAG sources retrieved',
-                  ),
-                  children: state
-                      .coachSources
-                      .map(
-                        (source) {
-                          return ListTile(
-                            dense:
-                                true,
-                            title:
-                                Text(
-                              source
-                                  .source,
-                              style:
-                                  const TextStyle(
-                                fontWeight:
-                                    FontWeight
-                                        .w600,
-                              ),
-                            ),
-                            subtitle:
-                                Padding(
-                              padding:
-                                  const EdgeInsets
-                                      .only(
-                                top: 4,
-                              ),
-                              child:
-                                  Text(
-                                source
-                                    .text,
-                                maxLines:
-                                    4,
-                                overflow:
-                                    TextOverflow
-                                        .ellipsis,
-                              ),
-                            ),
-                            trailing:
-                                Text(
-                              source
-                                  .score
-                                  .toStringAsFixed(
-                                2,
-                              ),
-                              style:
-                                  const TextStyle(
-                                color:
-                                    FitCoachColors
-                                        .green,
-                              ),
-                            ),
-                          );
-                        },
-                      )
-                      .toList(),
-                ),
-              ),
-
-            // ------------------------------------------
-            // MESSAGE BOX
-            // ------------------------------------------
-
-            Container(
-              padding:
-                  const EdgeInsets.all(
-                12,
-              ),
-              decoration:
-                  const BoxDecoration(
-                border: Border(
-                  top: BorderSide(
-                    color:
-                        FitCoachColors
-                            .border,
-                  ),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment:
-                    CrossAxisAlignment.end,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
-                  Expanded(
-                    child:
-                        TextField(
-                      controller:
-                          input,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction:
-                          TextInputAction
-                              .send,
-                      decoration:
-                          const InputDecoration(
-                        hintText:
-                            'Ask your coach...',
+                  for (final question in suggestions)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ActionChip(
+                        label: Text(question),
+                        onPressed: sending ? null : () => _send(question),
                       ),
-                      onSubmitted:
-                          (_) {
-                        if (!sending) {
-                          _send(
-                            input.text,
-                          );
-                        }
-                      },
                     ),
-                  ),
-
-                  const SizedBox(
-                    width: 8,
-                  ),
-
-                  IconButton.filled(
-                    onPressed:
-                        sending
-                            ? null
-                            : () {
-                                _send(
-                                  input
-                                      .text,
-                                );
-                              },
-                    icon:
-                        const Icon(
-                      Icons.send,
-                    ),
-                  ),
-
-                  const SizedBox(
-                    width: 4,
-                  ),
-
-                  IconButton(
-                    tooltip:
-                        'Clear chat',
-                    onPressed: state
-                            .chatHistory
-                            .isEmpty
-                        ? null
-                        : _confirmClearChat,
-                    icon:
-                        const Icon(
-                      Icons
-                          .delete_outline,
-                    ),
-                  ),
                 ],
               ),
             ),
           ],
-        );
-      },
-    );
-  }
-
-  Widget _contextStatus(
-    String icon,
-    String value,
-    bool ready,
-  ) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            icon,
-            style:
-                const TextStyle(
-              fontSize: 19,
+          Expanded(
+            child: state.chatHistory.isEmpty && !sending
+                ? const _CoachWelcome()
+                : ListView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: state.chatHistory.length + (sending ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == state.chatHistory.length) {
+                        return const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              SizedBox(width: 12),
+                              Flexible(child: Text('Your coach is thinking…')),
+                            ],
+                          ),
+                        );
+                      }
+                      final message = state.chatHistory[index];
+                      final isUser = message['role'] == 'user';
+                      final content = message['content']?.toString() ?? '';
+                      return Align(
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width > 700
+                                ? 600
+                                : MediaQuery.sizeOf(context).width * 0.84,
+                          ),
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            gradient: isUser
+                                ? const LinearGradient(
+                                    colors: [
+                                      Color(0xFF354EA4),
+                                      Color(0xFF5D3C9B),
+                                    ],
+                                  )
+                                : FitCoachColors.cardGradient,
+                            border: Border.all(color: FitCoachColors.border),
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(20),
+                              topRight: const Radius.circular(20),
+                              bottomLeft: Radius.circular(isUser ? 20 : 5),
+                              bottomRight: Radius.circular(isUser ? 5 : 20),
+                            ),
+                          ),
+                          child: isUser
+                              ? Text(
+                                  content,
+                                  style: const TextStyle(color: Colors.white),
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'FITCOACH AI',
+                                      style: TextStyle(
+                                        color: FitCoachColors.purple,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    MarkdownBody(
+                                      data: content,
+                                      selectable: true,
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          if (state.coachSources.isNotEmpty)
+            TextButton.icon(
+              icon: const Icon(Icons.menu_book_outlined, size: 18),
+              label: Text(
+                '${state.coachSources.length} sources · latest answer',
+              ),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (context) => SafeArea(
+                  child: SizedBox(
+                    height: MediaQuery.sizeOf(context).height * 0.65,
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        const FcHeading('Evidence behind your answer'),
+                        for (final source in state.coachSources)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: FcCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    source.source,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SelectableText(source.text),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Relevance: ${source.score.toStringAsFixed(2)}',
+                                    style: const TextStyle(
+                                      color: FitCoachColors.cyan,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-
-          const SizedBox(
-            height: 4,
-          ),
-
-          Text(
-            value,
-            textAlign:
-                TextAlign.center,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight:
-                  FontWeight.w600,
-              color: ready
-                  ? FitCoachColors
-                      .lime
-                  : FitCoachColors
-                      .danger,
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 12, 16),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: FitCoachColors.border)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: input,
+                    minLines: 1,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.send,
+                    decoration: const InputDecoration(
+                      hintText: 'Ask your coach…',
+                    ),
+                    onSubmitted: (_) {
+                      if (!sending) _send(input.text);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  tooltip: 'Send message',
+                  onPressed: sending ? null : () => _send(input.text),
+                  icon: const Icon(Icons.arrow_upward_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Clear chat',
+                  onPressed: sending || state.chatHistory.isEmpty
+                      ? null
+                      : _confirmClearChat,
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                ),
+              ],
             ),
           ),
         ],
@@ -541,14 +283,22 @@ class _CoachScreenState
     );
   }
 
-  Future<void> _send(
-    String message,
-  ) async {
-    final trimmed =
-        message.trim();
+  void _scrollToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
 
-    if (trimmed.isEmpty ||
-        sending) {
+  Future<void> _send(String message) async {
+    final trimmed = message.trim();
+
+    if (trimmed.isEmpty || sending) {
       return;
     }
 
@@ -557,77 +307,46 @@ class _CoachScreenState
     setState(() {
       sending = true;
     });
+    _scrollToLatest();
 
     try {
-      await ref
-          .read(
-            fitCoachProvider
-                .notifier,
-          )
-          .sendMessage(
-            trimmed,
-          );
+      await ref.read(fitCoachProvider.notifier).sendMessage(trimmed);
     } catch (error) {
       if (!mounted) {
         return;
       }
 
       ScaffoldMessenger.of(context)
-          .showSnackBar(
-        SnackBar(
-          content: Text(
-            error.toString(),
-          ),
-        ),
-      );
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) {
         setState(() {
           sending = false;
         });
+        _scrollToLatest();
       }
     }
   }
 
-  Future<void>
-      _confirmClearChat() async {
-    final confirmed =
-        await showDialog<bool>(
+  Future<void> _confirmClearChat() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title:
-              const Text(
-            'Clear chat?',
-          ),
-          content:
-              const Text(
-            'All saved AI Coach messages will be removed.',
-          ),
+          title: const Text('Clear chat?'),
+          content: const Text('All saved AI Coach messages will be removed.'),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(
-                  context,
-                  false,
-                );
+                Navigator.pop(context, false);
               },
-              child:
-                  const Text(
-                'Cancel',
-              ),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
-                Navigator.pop(
-                  context,
-                  true,
-                );
+                Navigator.pop(context, true);
               },
-              child:
-                  const Text(
-                'Clear',
-              ),
+              child: const Text('Clear'),
             ),
           ],
         );
@@ -635,121 +354,38 @@ class _CoachScreenState
     );
 
     if (confirmed == true) {
-      await ref
-          .read(
-            fitCoachProvider
-                .notifier,
-          )
-          .clearChat();
+      await ref.read(fitCoachProvider.notifier).clearChat();
     }
   }
 }
 
-class _CoachWelcome
-    extends StatelessWidget {
+class _CoachWelcome extends StatelessWidget {
   const _CoachWelcome();
-
   @override
-  Widget build(
-    BuildContext context,
-  ) {
-    return Center(
-      child: SingleChildScrollView(
-        padding:
-            const EdgeInsets.all(
-          30,
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            children: [
+              const FcBrandMark(size: 74),
+              const SizedBox(height: 24),
+              Text(
+                'Let’s find your next step.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Ask about your training plan, progress, recovery or sport-science evidence.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 18),
+              const Chip(
+                avatar: Icon(Icons.menu_book_outlined, size: 16),
+                label: Text('Grounded in sport science'),
+              ),
+            ],
+          ),
         ),
-        child: Column(
-          mainAxisSize:
-              MainAxisSize.min,
-          children: [
-            const Text(
-              '🤖',
-              style:
-                  TextStyle(
-                fontSize: 54,
-              ),
-            ),
-
-            const SizedBox(
-              height: 14,
-            ),
-
-            Text(
-              'FitCoach AI',
-              style:
-                  Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(
-                        fontWeight:
-                            FontWeight
-                                .w800,
-                      ),
-            ),
-
-            const SizedBox(
-              height: 10,
-            ),
-
-            const Text(
-              'Ask about your training plan, progress, workout history, recovery or sport-science evidence.',
-              textAlign:
-                  TextAlign.center,
-            ),
-
-            const SizedBox(
-              height: 14,
-            ),
-
-            Container(
-              padding:
-                  const EdgeInsets
-                      .symmetric(
-                horizontal: 12,
-                vertical: 6,
-              ),
-              decoration:
-                  BoxDecoration(
-                color:
-                    FitCoachColors
-                        .green
-                        .withValues(
-                  alpha: 0.08,
-                ),
-                borderRadius:
-                    BorderRadius
-                        .circular(
-                  30,
-                ),
-                border:
-                    Border.all(
-                  color:
-                      FitCoachColors
-                          .green
-                          .withValues(
-                    alpha: 0.25,
-                  ),
-                ),
-              ),
-              child:
-                  const Text(
-                '● RAG ACTIVE',
-                style:
-                    TextStyle(
-                  color:
-                      FitCoachColors
-                          .green,
-                  fontSize: 11,
-                  fontWeight:
-                      FontWeight
-                          .w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+      );
 }
