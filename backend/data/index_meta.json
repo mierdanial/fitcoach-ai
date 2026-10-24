@@ -1,0 +1,7 @@
+{
+  "fingerprint": "db80719957f404176cf7284914b746a52f471af3e04400f9fc36416a20cb5c79",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "chunk_size": 1000,
+  "chunk_overlap": 150,
+  "chunk_count": 1526
+}

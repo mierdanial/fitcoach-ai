@@ -1,0 +1,91 @@
+{
+  "project_info": {
+    "project_number": "237863343165",
+    "firebase_url": "https://fitcoach-gym-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "fitcoach-gym",
+    "storage_bucket": "fitcoach-gym.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:237863343165:android:061ac728b7b57adc48c654",
+        "android_client_info": {
+          "package_name": "com.example.fitcoach_ai"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "237863343165-b5bb2p6vcn8lj919efj2lu6lg6r4toam.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.fitcoach_ai",
+            "certificate_hash": "b027b0dee76005fbcee505e5bcca32fe84692d18"
+          }
+        },
+        {
+          "client_id": "237863343165-g7ptkbji75489n8hjd31qdjv5imom8tp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAswTtfTeKUHHPQp43crYYlEtlju0uk9IA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "237863343165-g7ptkbji75489n8hjd31qdjv5imom8tp.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "237863343165-kh9e5f58l806r9d8kqkfbh6cc5kc6gk8.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.fitcoachApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:237863343165:android:e7902684e43c658d48c654",
+        "android_client_info": {
+          "package_name": "com.example.fitcoach_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "237863343165-g7ptkbji75489n8hjd31qdjv5imom8tp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAswTtfTeKUHHPQp43crYYlEtlju0uk9IA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "237863343165-g7ptkbji75489n8hjd31qdjv5imom8tp.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "237863343165-kh9e5f58l806r9d8kqkfbh6cc5kc6gk8.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.fitcoachApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

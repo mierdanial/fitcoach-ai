@@ -1,0 +1,45 @@
+name: fitcoach_ai
+description: LLM-Enabled Intelligent Fitness Coaching System
+publish_to: "none"
+
+version: 2.0.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  flutter_riverpod: ^3.4.3
+
+  http: ^1.6.0
+
+  sqflite: ^2.4.4+1
+  path: ^1.9.1
+
+  fl_chart: ^1.2.0
+  flutter_markdown_plus: ^1.0.12
+  firebase_core: ^4.15.0
+  firebase_auth: ^6.7.0
+  cloud_firestore: ^6.10.0
+  google_sign_in: ^7.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+dependency_overrides:
+  firebase_core:
+    path: third_party/firebase_core
+
+  firebase_auth:
+    path: third_party/firebase_auth
+
+  cloud_firestore:
+    path: third_party/cloud_firestore

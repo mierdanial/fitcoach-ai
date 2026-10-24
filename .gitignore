@@ -1,0 +1,89 @@
+﻿# ==========================================
+# FITCOACH AI - GITIGNORE
+# ==========================================
+
+# ------------------------------------------
+# SECRETS AND ENVIRONMENT VARIABLES
+# ------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.sample
+*service-account*.json
+*serviceAccountKey*.json
+*firebase-adminsdk*.json
+*.pem
+*.p12
+
+# ------------------------------------------
+# PYTHON / FASTAPI
+# ------------------------------------------
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ------------------------------------------
+# FLUTTER / DART
+# ------------------------------------------
+.dart_tool/
+.flutter-plugins-dependencies
+.flutter-plugins
+.pub-cache/
+.pub/
+build/
+coverage/
+.flutter_tool_state
+
+# ------------------------------------------
+# ANDROID
+# ------------------------------------------
+.gradle/
+local.properties
+key.properties
+*.jks
+*.keystore
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# ------------------------------------------
+# IOS
+# ------------------------------------------
+Pods/
+Flutter/Generated.xcconfig
+Flutter/flutter_export_environment.sh
+
+# ------------------------------------------
+# IDE
+# ------------------------------------------
+.idea/
+.vscode/
+*.iml
+
+# ------------------------------------------
+# LOCAL DATABASES
+# ------------------------------------------
+*.db
+*.sqlite
+*.sqlite3
+
+# ------------------------------------------
+# LOGS / OS
+# ------------------------------------------
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Firebase vendored package examples and tests
+/mobile/third_party/*/example/
+/mobile/third_party/*/pipeline_example/
+/mobile/third_party/*/dartpad/
+/mobile/third_party/*/test/
+/mobile/third_party/*/test_driver/
+
