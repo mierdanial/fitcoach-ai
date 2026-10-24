@@ -5,374 +5,266 @@ import '../core/theme/app_theme.dart';
 import '../state/fitcoach_controller.dart';
 import '../state/navigation_controller.dart';
 import '../widgets/fc_card.dart';
+import '../widgets/fc_ui.dart';
 
-class PlanScreen
-    extends ConsumerStatefulWidget {
-  const PlanScreen({
-    super.key,
-  });
-
+class PlanScreen extends ConsumerStatefulWidget {
+  const PlanScreen({super.key});
   @override
-  ConsumerState<PlanScreen>
-      createState() =>
-          _PlanScreenState();
+  ConsumerState<PlanScreen> createState() => _PlanScreenState();
 }
 
-class _PlanScreenState
-    extends ConsumerState<PlanScreen> {
-
+class _PlanScreenState extends ConsumerState<PlanScreen> {
   bool generating = false;
-
+  int selectedDay = 0;
   @override
   Widget build(BuildContext context) {
-    final state =
-        ref.watch(fitCoachProvider)
-            .requireValue;
-
-    final profile =
-        state.profile;
-
+    final state = ref.watch(fitCoachProvider).requireValue;
+    final profile = state.profile;
     if (profile == null) {
       return Center(
         child: Padding(
-          padding:
-              const EdgeInsets.all(30),
-
+          padding: const EdgeInsets.all(24),
           child: Column(
-            mainAxisSize:
-                MainAxisSize.min,
-
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                '👤',
-                style:
-                    TextStyle(
-                  fontSize: 48,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              const Text(
-                'Profile Required',
-                style:
-                    TextStyle(
-                  fontSize: 20,
-                  fontWeight:
-                      FontWeight.w700,
-                ),
-              ),
-
+              const FcIconTile(Icons.person_outline),
               const SizedBox(height: 16),
-
-              FilledButton(
-                onPressed: () {
-                  ref
-                      .read(
-                        navigationProvider
-                            .notifier,
-                      )
-                      .goTo(1);
-                },
-
-                child:
-                    const Text(
-                  'Set Up Profile',
-                ),
+              const Text('Your plan starts with your profile.'),
+              const SizedBox(height: 16),
+              FcPrimaryButton(
+                label: 'Set up profile',
+                onPressed: () => ref.read(navigationProvider.notifier).goTo(1),
               ),
             ],
           ),
         ),
       );
     }
-
-    final plan =
-        state.plan;
-
+    final plan = state.plan;
+    final days = plan?.weeklyWorkoutPlan ?? [];
+    final dayIndex = days.isEmpty ? 0 : selectedDay.clamp(0, days.length - 1);
+    final day = days.isEmpty ? null : days[dayIndex];
     return ListView(
-      padding:
-          const EdgeInsets.all(20),
-
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
-        Text(
-          'Plan Generator',
-          style: Theme.of(context)
-              .textTheme
-              .headlineMedium
-              ?.copyWith(
-                fontWeight:
-                    FontWeight.w800,
-              ),
-        ),
-
-        const SizedBox(height: 6),
-
-        const Text(
-          'LLM + RAG · Sport Science Grounded',
-          style: TextStyle(
-            color:
-                FitCoachColors.green,
+        if (days.isNotEmpty) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < days.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(days[i].day),
+                      selected: dayIndex == i,
+                      onSelected: (_) => setState(() => selectedDay = i),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-
-        const SizedBox(height: 20),
-
+          const SizedBox(height: 12),
+        ],
         FcCard(
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
-
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Center(child: FcDumbbell(height: 160)),
               Text(
-                '${profile.name} · ${profile.level}',
-                style:
-                    const TextStyle(
-                  fontWeight:
-                      FontWeight.w700,
-                ),
+                day?.focus ?? 'A plan built\naround you.',
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
-
-              const SizedBox(height: 6),
-
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Chip(label: Text(profile.level)),
+                  Chip(label: Text('${profile.days} days / week')),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
-                '${profile.days} days/week · ${profile.goals.join(', ')}',
+                profile.goals.isEmpty
+                    ? 'Training tailored to your profile.'
+                    : profile.goals.join(' · '),
               ),
-
-              if (profile
-                  .injuries
-                  .isNotEmpty) ...[
-                const SizedBox(
-                  height: 8,
-                ),
-
-                Text(
-                  '⚠ ${profile.injuries}',
-                  style:
-                      const TextStyle(
-                    color:
-                        FitCoachColors
-                            .warning,
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.fitness_center,
+                    size: 18,
+                    color: FitCoachColors.purple,
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      profile.equipment.isEmpty
+                          ? 'No equipment specified'
+                          : profile.equipment.join(', '),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+              if (profile.injuries.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  profile.injuries,
+                  style: const TextStyle(color: FitCoachColors.warning),
                 ),
               ],
+              const SizedBox(height: 20),
+              FcPrimaryButton(
+                label: plan == null
+                    ? (generating ? 'Building your plan…' : 'Generate my plan')
+                    : 'Log this workout',
+                loading: plan == null && generating,
+                icon: plan == null
+                    ? Icons.auto_awesome
+                    : Icons.play_arrow_rounded,
+                onPressed: plan == null
+                    ? _generate
+                    : () => ref.read(navigationProvider.notifier).goTo(3),
+              ),
             ],
           ),
         ),
-
-        const SizedBox(height: 16),
-
-        FilledButton.icon(
-          onPressed:
-              generating
-                  ? null
-                  : _generate,
-
-          icon: generating
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-
-                  child:
-                      CircularProgressIndicator(
-                    strokeWidth: 2,
-                  ),
-                )
-              : const Icon(
-                  Icons.bolt,
-                ),
-
-          label: Text(
-            plan == null
-                ? 'Generate My Personalised Plan'
-                : 'Regenerate Plan',
+        if (day != null) ...[
+          const SizedBox(height: 24),
+          FcHeading(
+            'Exercises',
+            subtitle: '${day.exercises.length} exercises · ${day.day}',
           ),
-        ),
-
-        if (state
-            .planSources
-            .isNotEmpty) ...[
-          const SizedBox(height: 18),
-
-          ExpansionTile(
-            title:
-                const Text(
-              '📚 RAG Evidence Retrieved',
+          if (day.exercises.isEmpty)
+            const FcCard(
+              child: Text('Recovery day. Follow your recovery protocol below.'),
             ),
-
-            children: state
-                .planSources
-                .map(
-                  (source) =>
-                      ListTile(
-                    title: Text(
-                      source.source,
-                    ),
-
-                    subtitle:
-                        Text(
-                      source.text,
-                      maxLines: 5,
-                      overflow:
-                          TextOverflow
-                              .ellipsis,
-                    ),
-
-                    trailing:
-                        Text(
-                      source.score
-                          .toStringAsFixed(
-                            2,
-                          ),
+          for (var i = 0; i < day.exercises.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: FcCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 4,
+                ),
+                child: ExpansionTile(
+                  key: ValueKey('$dayIndex-$i-${day.exercises[i].exercise}'),
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 16),
+                  leading: const FcIconTile(Icons.fitness_center, size: 42),
+                  title: Text(
+                    day.exercises[i].exercise,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
                     ),
                   ),
-                )
-                .toList(),
+                  subtitle: Text(
+                    '${day.exercises[i].sets} sets × ${day.exercises[i].reps}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Rest: ${day.exercises[i].rest}',
+                            style: const TextStyle(color: FitCoachColors.cyan),
+                          ),
+                          if (day.exercises[i].coachingCue.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(day.exercises[i].coachingCue),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+        if (plan != null) ...[
+          const SizedBox(height: 16),
+          _section(
+            'Progressive overload',
+            Icons.trending_up,
+            _bullets(plan.progressiveOverloadStrategy),
+          ),
+          _section(
+            'Nutrition guide',
+            Icons.restaurant_outlined,
+            Text(plan.nutritionGuide),
+          ),
+          _section(
+            'Recovery protocol',
+            Icons.nights_stay_outlined,
+            Text(plan.recoveryProtocol),
+          ),
+          _section(
+            '12-week milestones',
+            Icons.flag_outlined,
+            Column(
+              children: [
+                for (final item in plan.milestones)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Week ${item['week']}'),
+                    subtitle: Text('${item['target']}'),
+                  ),
+              ],
+            ),
+          ),
+          _section(
+            'Coach notes',
+            Icons.auto_awesome,
+            _bullets(plan.coachNotes),
           ),
         ],
-
+        if (state.planSources.isNotEmpty)
+          _section(
+            'Sport-science evidence',
+            Icons.menu_book_outlined,
+            Column(
+              children: [
+                for (final source in state.planSources)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      source.source,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      source.text,
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: Text(
+                      source.score.toStringAsFixed(2),
+                      style: const TextStyle(color: FitCoachColors.cyan),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         if (plan != null) ...[
-          const SizedBox(height: 20),
-
-          _section(
-            '🏋️ Weekly Workout Plan',
-            Column(
-              children:
-                  plan.weeklyWorkoutPlan
-                      .map(
-                        (day) =>
-                            ExpansionTile(
-                          title:
-                              Text(
-                            day.day,
-                          ),
-
-                          subtitle:
-                              Text(
-                            day.focus,
-                          ),
-
-                          children:
-                              day.exercises
-                                  .map(
-                                    (exercise) =>
-                                        ListTile(
-                                      title:
-                                          Text(
-                                        exercise
-                                            .exercise,
-                                      ),
-
-                                      subtitle:
-                                          Text(
-                                        '${exercise.sets} × ${exercise.reps}\n'
-                                        'Rest: ${exercise.rest}\n'
-                                        '${exercise.coachingCue}',
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                        ),
-                      )
-                      .toList(),
-            ),
-          ),
-
-          _section(
-            '📈 Progressive Overload',
-            Column(
-              children: plan
-                  .progressiveOverloadStrategy
-                  .map(
-                    (item) =>
-                        ListTile(
-                      leading:
-                          const Icon(
-                        Icons
-                            .trending_up,
-                      ),
-                      title:
-                          Text(item),
-                    ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: generating ? null : _generate,
+            icon: generating
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                  .toList(),
-            ),
-          ),
-
-          _section(
-            '🥗 Nutrition Guide',
-            Text(
-              plan.nutritionGuide,
-            ),
-          ),
-
-          _section(
-            '😴 Recovery Protocol',
-            Text(
-              plan.recoveryProtocol,
-            ),
-          ),
-
-          _section(
-            '🎯 12-Week Milestones',
-            Column(
-              children:
-                  plan.milestones
-                      .map(
-                        (item) =>
-                            ListTile(
-                          title:
-                              Text(
-                            'Week ${item['week']}',
-                          ),
-                          subtitle:
-                              Text(
-                            '${item['target']}',
-                          ),
-                        ),
-                      )
-                      .toList(),
-            ),
-          ),
-
-          _section(
-            '💡 Coach Notes',
-            Column(
-              children: plan.coachNotes
-                  .map(
-                    (note) =>
-                        ListTile(
-                      leading:
-                          const Icon(
-                        Icons
-                            .lightbulb_outline,
-                      ),
-                      title:
-                          Text(note),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          FilledButton.icon(
-            onPressed: () {
-              ref
-                  .read(
-                    navigationProvider
-                        .notifier,
-                  )
-                  .goTo(3);
-            },
-
-            icon: const Icon(
-              Icons.fitness_center,
-            ),
-
-            label:
-                const Text(
-              'Start Logging Workouts',
+                : const Icon(Icons.refresh),
+            label: Text(
+              generating ? 'Rebuilding your plan…' : 'Regenerate plan',
             ),
           ),
         ],
@@ -380,71 +272,47 @@ class _PlanScreenState
     );
   }
 
-  Widget _section(
-    String title,
-    Widget content,
-  ) {
-    return Padding(
-      padding:
-          const EdgeInsets.only(
-        bottom: 12,
-      ),
-
-      child: FcCard(
-        child: ExpansionTile(
-          tilePadding:
-              EdgeInsets.zero,
-
-          title: Text(
-            title,
-            style:
-                const TextStyle(
-              fontWeight:
-                  FontWeight.w700,
-            ),
-          ),
-
-          children: [
+  Widget _bullets(List<String> values) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final value in values)
             Padding(
-              padding:
-                  const EdgeInsets.only(
-                bottom: 12,
-              ),
-              child: content,
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('• $value'),
             ),
-          ],
+        ],
+      );
+  Widget _section(String title, IconData icon, Widget content) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: FcCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            leading: Icon(icon, color: FitCoachColors.purple, size: 22),
+            title: Text(
+              title,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Align(alignment: Alignment.centerLeft, child: content),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-  }
-
+      );
   Future<void> _generate() async {
-    setState(() {
-      generating = true;
-    });
-
+    setState(() => generating = true);
     try {
-      await ref
-          .read(
-            fitCoachProvider.notifier,
-          )
-          .generatePlan();
+      await ref.read(fitCoachProvider.notifier).generatePlan();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(
-          SnackBar(
-            content:
-                Text('$error'),
-          ),
-        );
+            .showSnackBar(SnackBar(content: Text('$error')));
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          generating = false;
-        });
-      }
+      if (mounted) setState(() => generating = false);
     }
   }
 }

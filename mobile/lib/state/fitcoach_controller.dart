@@ -271,7 +271,7 @@ class FitCoachController
               cloudWorkouts,
         );
 
-        return _database.loadWorkouts(
+        return await _database.loadWorkouts(
           userId,
         );
       }
@@ -335,7 +335,7 @@ class FitCoachController
 
         // Reload so this phone receives
         // fresh local SQLite IDs.
-        return _database
+        return await _database
             .loadChatMessages(
           userId,
         );
@@ -429,10 +429,7 @@ class FitCoachController
           AsyncData<FitCoachState>(
         newState,
       );
-    } catch (
-      error,
-      stackTrace,
-    ) {
+    } catch (error, stackTrace) {
       state =
           AsyncError<FitCoachState>(
         error,

@@ -1,17 +1,23 @@
-# fitcoach_ai
+# FitCoach AI mobile
 
-A new Flutter project.
+Flutter Android application with a navy, blue and purple interface for authentication, Home, training plans, workout logging, Progress, Profile and AI Coach.
 
-## Getting Started
+Use the [Windows run guide](../RUN_WINDOWS.md) for backend setup, emulator and phone instructions. Existing Firebase configuration and vendored Firebase packages are retained.
 
-This project is a starting point for a Flutter application.
+With the backend running and an Android emulator open:
 
-A few resources to get you started if this is your first Flutter project:
+```powershell
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+To check the app:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+flutter analyze --no-pub lib test
+flutter test --no-pub
+flutter build apk --debug
+```
+
+See [UI previews and validation](docs/UI_REDESIGN.md).
+
