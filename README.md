@@ -88,6 +88,8 @@ fitcoach-ai/
 
 ## Getting Started
 
+**Windows + Android:** follow the [step-by-step run guide](RUN_WINDOWS.md). See [UI_REDESIGN.md](mobile/docs/UI_REDESIGN.md) for redesigned screens and validation details.
+
 ### Backend
 
 Install Python and create a virtual environment inside `backend/`.

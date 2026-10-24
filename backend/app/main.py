@@ -1,15 +1,10 @@
 import asyncio
-import json
-import os
 
 from contextlib import asynccontextmanager
-from pathlib import Path
 
-import firebase_admin
 import httpx
 
 from firebase_admin import auth as firebase_auth
-from firebase_admin import credentials
 
 from fastapi import (
     Depends,
@@ -31,6 +26,7 @@ from .analytics import (
 )
 
 from .config import get_settings
+from .firebase_setup import initialize_firebase_admin
 from .llm import LlmService
 from .rag import RagService, build_context
 
@@ -47,161 +43,6 @@ from .schemas import (
 
 
 settings = get_settings()
-
-
-# ======================================================
-# FIREBASE ADMIN
-# ======================================================
-
-BACKEND_DIR = (
-    Path(__file__)
-    .resolve()
-    .parent
-    .parent
-)
-
-FIREBASE_SERVICE_ACCOUNT_FILE = (
-    BACKEND_DIR
-    / 'firebase-service-account.json'
-)
-
-FIREBASE_SERVICE_ACCOUNT_ENV = (
-    'FIREBASE_SERVICE_ACCOUNT_JSON'
-)
-
-
-def initialize_firebase_admin():
-    """
-    Initialize Firebase Admin once.
-
-    Local development:
-        Uses firebase-service-account.json
-
-    Production / Railway:
-        Uses FIREBASE_SERVICE_ACCOUNT_JSON
-        environment variable.
-    """
-
-    try:
-        firebase_admin.get_app()
-        return
-
-    except ValueError:
-        pass
-
-    # ==================================================
-    # OPTION 1:
-    # Production environment variable
-    # ==================================================
-
-    service_account_json = os.getenv(
-        FIREBASE_SERVICE_ACCOUNT_ENV,
-        '',
-    ).strip()
-
-    if service_account_json:
-        try:
-            service_account_data = json.loads(
-                service_account_json
-            )
-
-            credential = credentials.Certificate(
-                service_account_data
-            )
-
-            firebase_admin.initialize_app(
-                credential
-            )
-
-            print(
-                'Firebase Admin initialised '
-                'from environment variable.'
-            )
-
-            return
-
-        except json.JSONDecodeError as error:
-            raise RuntimeError(
-                'FIREBASE_SERVICE_ACCOUNT_JSON '
-                'contains invalid JSON.'
-            ) from error
-
-        except Exception as error:
-            raise RuntimeError(
-                'Unable to initialise Firebase '
-                'Admin from environment variable.'
-            ) from error
-
-    # ==================================================
-    # OPTION 2:
-    # Local service-account JSON file
-    # ==================================================
-
-    if FIREBASE_SERVICE_ACCOUNT_FILE.exists():
-        credential = credentials.Certificate(
-            str(
-                FIREBASE_SERVICE_ACCOUNT_FILE
-            )
-        )
-
-        firebase_admin.initialize_app(
-            credential
-        )
-
-        print(
-            'Firebase Admin initialised '
-            'from local service account file.'
-        )
-
-        return
-
-    # ==================================================
-    # NO FIREBASE CREDENTIALS FOUND
-    # ==================================================
-
-    raise RuntimeError(
-        'Firebase credentials were not found.\n'
-        'For local development, provide:\n'
-        f'  {FIREBASE_SERVICE_ACCOUNT_FILE}\n'
-        'For production, set:\n'
-        f'  {FIREBASE_SERVICE_ACCOUNT_ENV}'
-    )
-
-def initialize_firebase_admin():
-    """
-    Initialize Firebase Admin once when
-    the FastAPI backend starts.
-    """
-
-    try:
-        firebase_admin.get_app()
-
-        return
-
-    except ValueError:
-        pass
-
-    if not FIREBASE_SERVICE_ACCOUNT_FILE.exists():
-        raise RuntimeError(
-            'Firebase service account file '
-            'was not found.\n'
-            f'Expected location: '
-            f'{FIREBASE_SERVICE_ACCOUNT_FILE}'
-        )
-
-    credential = credentials.Certificate(
-        str(
-            FIREBASE_SERVICE_ACCOUNT_FILE
-        )
-    )
-
-    firebase_admin.initialize_app(
-        credential
-    )
-
-    print(
-        'Firebase Admin initialised.'
-    )
 
 
 # ======================================================
