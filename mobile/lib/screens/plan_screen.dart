@@ -293,7 +293,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     ),
                     trailing: Text(
                       source.score.toStringAsFixed(2),
-                      style: const TextStyle(color: FitCoachColors.peach),
+                      style: const TextStyle(color: FitCoachColors.highlight),
                     ),
                   ),
               ],
@@ -347,7 +347,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Rest: ${exercise.rest}',
-                        style: const TextStyle(color: FitCoachColors.peach)),
+                        style:
+                            const TextStyle(color: FitCoachColors.highlight)),
                     if (exercise.coachingCue.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(exercise.coachingCue),

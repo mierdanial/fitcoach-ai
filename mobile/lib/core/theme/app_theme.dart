@@ -2,46 +2,47 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class FitCoachColors {
-  // Orange and ink match the approved Coach Ring vector master.
-  static const primary = Color(0xFFFF5A36);
-  static const onPrimary = Color(0xFF0F100D);
-  static const accent = Color(0xFFFF997A);
-  static const peach = Color(0xFFF2BE97);
-  static const sage = Color(0xFFB8CCAF);
-  static const sand = Color(0xFFE4D2B5);
-  static const background = Color(0xFF141312);
-  static const surface = Color(0xFF211F1C);
-  static const surfaceHover = Color(0xFF302C27);
-  static const input = Color(0xFF191715);
-  static const border = Color(0xFF49423A);
-  static const primaryContainer = Color(0xFF4B2A20);
-  static const success = Color(0xFFB8CCAF);
-  static const warning = Color(0xFFEEC07B);
-  static const danger = Color(0xFFFF9B94);
-  static const textPrimary = Color(0xFFF9F5F0);
-  static const textSecondary = Color(0xFFD3C8BD);
-  static const textMuted = Color(0xFFABA197);
+  // Brand artwork stays independent of the quieter interface palette.
+  static const logoOrange = Color(0xFFFF5A36);
+  static const logoInk = Color(0xFF0F100D);
+  static const primary = Color(0xFF8DAEDB);
+  static const onPrimary = Color(0xFF111A27);
+  static const accent = Color(0xFFA1BCE1);
+  static const highlight = Color(0xFFB9CBE2);
+  static const teal = Color(0xFF8EBEB4);
+  static const silver = Color(0xFFB1BAC8);
+  static const background = Color(0xFF111419);
+  static const surface = Color(0xFF1A2029);
+  static const surfaceHover = Color(0xFF252E3A);
+  static const input = Color(0xFF141920);
+  static const border = Color(0xFF394453);
+  static const primaryContainer = Color(0xFF283B54);
+  static const success = Color(0xFF95C6AE);
+  static const warning = Color(0xFFDCC28D);
+  static const danger = Color(0xFFE6A0A6);
+  static const textPrimary = Color(0xFFEDF1F7);
+  static const textSecondary = Color(0xFFC1CAD6);
+  static const textMuted = Color(0xFF96A3B4);
   static const backgroundGradient = RadialGradient(
     center: Alignment(-0.9, -1.1),
     radius: 1.5,
-    colors: [Color(0xFF36271F), Color(0xFF201B17), background],
+    colors: [Color(0xFF1B222C), Color(0xFF141A22), background],
     stops: [0, 0.38, 1],
   );
   static const primaryGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFFF936C), Color(0xFFFF704A), primary],
-    stops: [0, 0.55, 1],
+    colors: [Color(0xFFA6BFDF), primary],
   );
   static const cardGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF28241F), Color(0xFF1D1C1A)],
+    colors: [Color(0xFF202733), Color(0xFF191F28)],
   );
   static const messageGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [primaryContainer, Color(0xFF34271F)],
+    colors: [primaryContainer, Color(0xFF243141)],
   );
 }
 
@@ -62,12 +63,12 @@ class FitCoachTheme {
       primary: FitCoachColors.primary,
       onPrimary: FitCoachColors.onPrimary,
       primaryContainer: FitCoachColors.primaryContainer,
-      onPrimaryContainer: FitCoachColors.peach,
-      secondary: FitCoachColors.sand,
+      onPrimaryContainer: FitCoachColors.highlight,
+      secondary: FitCoachColors.silver,
       onSecondary: FitCoachColors.onPrimary,
       secondaryContainer: FitCoachColors.primaryContainer,
-      onSecondaryContainer: FitCoachColors.peach,
-      tertiary: FitCoachColors.sage,
+      onSecondaryContainer: FitCoachColors.highlight,
+      tertiary: FitCoachColors.teal,
       onTertiary: FitCoachColors.onPrimary,
       surface: FitCoachColors.surface,
       surfaceDim: FitCoachColors.background,

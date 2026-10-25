@@ -100,7 +100,7 @@ class _PlanExerciseLogSheetState extends State<PlanExerciseLogSheet> {
                   const SizedBox(height: 8),
                   Text(
                       '${widget.planned.day.day} · ${exercise.sets} sets × ${exercise.reps}',
-                      style: const TextStyle(color: FitCoachColors.peach)),
+                      style: const TextStyle(color: FitCoachColors.highlight)),
                   const SizedBox(height: 8),
                   const Text(
                       'Confirm what you completed. This saves one exercise to today’s workout log.'),

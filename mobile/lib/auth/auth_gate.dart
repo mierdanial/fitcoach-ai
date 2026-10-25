@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../core/startup/startup_ready.dart';
 import '../screens/app_shell.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/verify_email_screen.dart';
@@ -32,7 +33,7 @@ class AuthGate extends StatelessWidget {
         // ------------------------------------------
 
         if (user == null) {
-          return const LoginScreen();
+          return const StartupReady(child: LoginScreen());
         }
 
         // ------------------------------------------
@@ -40,7 +41,7 @@ class AuthGate extends StatelessWidget {
         // ------------------------------------------
 
         if (!user.emailVerified) {
-          return const VerifyEmailScreen();
+          return const StartupReady(child: VerifyEmailScreen());
         }
 
         // ------------------------------------------

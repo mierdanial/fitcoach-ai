@@ -77,15 +77,15 @@ class FcPrimaryButton extends StatelessWidget {
         opacity: onPressed == null && !loading ? 0.5 : 1,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: FitCoachColors.primaryGradient,
+            color: FitCoachColors.primary,
             borderRadius: BorderRadius.circular(17),
             border:
                 Border.all(color: FitCoachColors.accent.withValues(alpha: 0.7)),
             boxShadow: [
               BoxShadow(
-                color: FitCoachColors.primary.withValues(alpha: 0.12),
-                blurRadius: 16,
-                offset: const Offset(0, 5),
+                color: Colors.black.withValues(alpha: 0.16),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
@@ -143,12 +143,12 @@ class FcIconTile extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              color.withValues(alpha: 0.3),
-              color.withValues(alpha: 0.08)
+              color.withValues(alpha: 0.14),
+              color.withValues(alpha: 0.05)
             ],
           ),
           borderRadius: BorderRadius.circular(size * 0.3),
-          border: Border.all(color: color.withValues(alpha: 0.4)),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
         ),
         child: Icon(icon, color: color, size: size * 0.48),
       );
@@ -247,7 +247,7 @@ class _RingPainter extends CustomPainter {
     if (value > 0) {
       paint.shader = const SweepGradient(
         colors: [
-          FitCoachColors.peach,
+          FitCoachColors.highlight,
           FitCoachColors.accent,
           FitCoachColors.primary,
         ],
@@ -303,41 +303,41 @@ class _DumbbellPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.2
-          ..color = FitCoachColors.peach.withValues(alpha: 0.45),
+          ..color = FitCoachColors.highlight.withValues(alpha: 0.45),
       );
     }
 
     piece(
         const Rect.fromLTWH(-75, -10, 150, 20),
         [
-          FitCoachColors.peach,
-          const Color(0xFFBA8261),
-          const Color(0xFF4B3327),
+          FitCoachColors.highlight,
+          const Color(0xFF71839B),
+          const Color(0xFF303B4D),
         ],
         7);
     for (final side in [-1, 1]) {
       piece(
           Rect.fromLTWH(side < 0 ? -79 : 37, -51, 42, 102),
           [
-            FitCoachColors.peach,
-            const Color(0xFFB66B47),
-            const Color(0xFF462C21),
-            FitCoachColors.primary,
+            FitCoachColors.highlight,
+            const Color(0xFF5A6B83),
+            const Color(0xFF252E3C),
+            const Color(0xFF526F97),
           ],
           17);
       piece(
           Rect.fromLTWH(side < 0 ? -93 : 69, -39, 24, 78),
           [
-            FitCoachColors.sand,
-            const Color(0xFF80492F),
-            FitCoachColors.primary,
+            FitCoachColors.silver,
+            const Color(0xFF4E5F75),
+            const Color(0xFF738AA8),
           ],
           11);
       piece(
           Rect.fromLTWH(side < 0 ? -101 : 88, -12, 13, 24),
           [
-            FitCoachColors.peach,
-            const Color(0xFF8A5237),
+            FitCoachColors.highlight,
+            const Color(0xFF64768F),
           ],
           6);
     }

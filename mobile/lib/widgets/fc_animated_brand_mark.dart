@@ -96,7 +96,7 @@ class _CoachRingPainter extends CustomPainter {
         const Rect.fromLTWH(0, 0, 528, 528),
         const Radius.circular(120),
       ),
-      Paint()..color = FitCoachColors.primary,
+      Paint()..color = FitCoachColors.logoOrange,
     );
 
     final angle = motion.value * math.pi * 2;
@@ -117,7 +117,7 @@ class _CoachRingPainter extends CustomPainter {
     canvas.drawCircle(
       const Offset(101.1179, -84.8480),
       34,
-      Paint()..color = FitCoachColors.onPrimary,
+      Paint()..color = FitCoachColors.logoInk,
     );
     canvas.restore();
 

@@ -76,7 +76,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${state.hasProfile ? 'Profile ready' : 'No profile'} · ${state.hasPlan ? 'Plan ready' : 'No plan'} · ${state.workouts.length} entries',
+                            '${state.hasProfile ? 'Profile ready' : 'No profile'} · ${state.hasPlan ? 'Plan ready' : 'No plan'} · ${state.workouts.length} activities logged',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -222,7 +222,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                                   Text(
                                     'Relevance: ${source.score.toStringAsFixed(2)}',
                                     style: const TextStyle(
-                                      color: FitCoachColors.peach,
+                                      color: FitCoachColors.highlight,
                                     ),
                                   ),
                                 ],

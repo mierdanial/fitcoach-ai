@@ -1,4 +1,5 @@
-import 'package:fl_chart/fl_chart.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +11,8 @@ import '../state/navigation_controller.dart';
 import '../widgets/activity_bars.dart';
 import '../widgets/fc_card.dart';
 import '../widgets/fc_ui.dart';
+import '../widgets/progress_help_sheet.dart';
+import '../widgets/progress_strength_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -20,46 +23,64 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool generating = false;
   TrainingPeriod period = TrainingPeriod.week;
-  static const _categoryColors = [
-    FitCoachColors.primary,
-    FitCoachColors.sage,
-    FitCoachColors.sand,
-    FitCoachColors.textSecondary,
-  ];
+
+  void _go(int index) => ref.read(navigationProvider.notifier).goTo(index);
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(fitCoachProvider).requireValue;
     final summary = TrainingSummary.from(state.workouts, period: period);
     final stats = calculateDashboardStats(state.workouts);
-    final categories = summary.categories.entries.toList();
-    final chronological = [...summary.entries]
-      ..sort((a, b) => a.date.compareTo(b.date));
+    final goal = state.profile?.days ?? 0;
+    final periodName = switch (period) {
+      TrainingPeriod.week => 'This week',
+      TrainingPeriod.month => 'This month',
+      TrainingPeriod.year => 'This year',
+    };
+    final dates = MaterialLocalizations.of(context);
+    final lastDay =
+        DateTime(summary.end.year, summary.end.month, summary.end.day - 1);
+    final range = '${dates.formatShortMonthDay(summary.start)}'
+        '${summary.start.year != lastDay.year ? ' ${summary.start.year}' : ''}'
+        ' – ${dates.formatShortMonthDay(lastDay)} ${lastDay.year}';
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
       children: [
-        Text(
-          'See your progress.',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
+        Text('Your progress',
+            style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 6),
-        const Text('Every workout adds up.'),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<TrainingPeriod>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: TrainingPeriod.week, label: Text('Week')),
-              ButtonSegment(value: TrainingPeriod.month, label: Text('Month')),
-              ButtonSegment(value: TrainingPeriod.year, label: Text('Year')),
-            ],
-            selected: {period},
-            onSelectionChanged: (value) => setState(() => period = value.first),
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: FitCoachColors.primary,
-              selectedForegroundColor: FitCoachColors.onPrimary,
-              backgroundColor: FitCoachColors.surface,
+        const Text('See what you’ve logged and what to do next.'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              showDragHandle: true,
+              builder: (_) => const FractionallySizedBox(
+                heightFactor: 0.85,
+                child: ProgressHelpSheet(),
+              ),
             ),
+            icon: const Icon(Icons.help_outline_rounded, size: 18),
+            label: const Text('How this works'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<TrainingPeriod>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: TrainingPeriod.week, label: Text('Week')),
+            ButtonSegment(value: TrainingPeriod.month, label: Text('Month')),
+            ButtonSegment(value: TrainingPeriod.year, label: Text('Year')),
+          ],
+          selected: {period},
+          onSelectionChanged: (value) => setState(() => period = value.first),
+          style: SegmentedButton.styleFrom(
+            selectedBackgroundColor: FitCoachColors.primary,
+            selectedForegroundColor: FitCoachColors.onPrimary,
+            backgroundColor: FitCoachColors.surface,
           ),
         ),
         const SizedBox(height: 18),
@@ -67,278 +88,277 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FcHeading(
-                'Workout summary',
-                subtitle:
-                    '${summary.start.day}/${summary.start.month}/${summary.start.year} – today',
-              ),
+              FcHeading('$periodName so far', subtitle: range),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _stat('${summary.trainingDays}', 'Training days'),
-                  _stat('${summary.minutes}', 'Min logged'),
-                  _stat(summary.volume.toStringAsFixed(0), 'Volume · kg'),
+                  Expanded(
+                      child: _SummaryMetric(
+                    key: const ValueKey('progress-training-days'),
+                    value: '${summary.trainingDays}',
+                    label: 'Days trained',
+                    description: 'Days with a saved workout.',
+                  )),
+                  const SizedBox(width: 20),
+                  Expanded(
+                      child: _SummaryMetric(
+                    key: const ValueKey('progress-activities'),
+                    value: '${summary.entries.length}',
+                    label: 'Activities logged',
+                    description: 'Each saved exercise, run or stretch.',
+                  )),
                 ],
               ),
-              const SizedBox(height: 24),
-              ActivityBars(
-                values: summary.buckets,
-                labels: summary.labels,
-                height: 136,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                '${summary.entries.length} workout entries in this period',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              if (summary.entries.isEmpty) ...[
-                const SizedBox(height: 10),
-                const Text(
-                  'Your next workout starts the story. Log one to see it here.',
-                ),
-                TextButton(
-                  onPressed: () =>
-                      ref.read(navigationProvider.notifier).goTo(3),
-                  child: const Text('Log a workout'),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        FcCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const FcHeading(
-                'Training focus',
-                subtitle: 'Share of logged entries',
-              ),
-              if (categories.isEmpty)
-                const Text('Your activity breakdown will appear here.')
-              else
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 120,
-                      height: 120,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          PieChart(
-                            PieChartData(
-                              centerSpaceRadius: 42,
-                              sectionsSpace: 3,
-                              sections: [
-                                for (var i = 0; i < categories.length; i++)
-                                  PieChartSectionData(
-                                    value: categories[i].value.toDouble(),
-                                    color: _categoryColors[
-                                        i % _categoryColors.length],
-                                    radius: 16,
-                                    showTitle: false,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            '${summary.entries.length}',
-                            style: const TextStyle(
-                              fontSize: 25,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
+              const Divider(height: 28),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.timer_outlined,
+                      color: FitCoachColors.textMuted, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
                       child: Column(
-                        children: [
-                          for (var i = 0; i < categories.length; i++)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.circle,
-                                    size: 9,
-                                    color: _categoryColors[
-                                        i % _categoryColors.length],
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Expanded(
-                                    child: Text(
-                                      categories[i].key,
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${(categories[i].value / summary.entries.length * 100).round()}%',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        if (chronological.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          FcCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const FcHeading(
-                  'Volume over time',
-                  subtitle: 'Logged volume per entry · kg',
-                ),
-                SizedBox(
-                  height: 160,
-                  child: LineChart(
-                    LineChartData(
-                      minY: 0,
-                      borderData: FlBorderData(show: false),
-                      gridData: const FlGridData(show: false),
-                      titlesData: const FlTitlesData(show: false),
-                      lineBarsData: [
-                        LineChartBarData(
-                          spots: [
-                            for (var i = 0; i < chronological.length; i++)
-                              FlSpot(i.toDouble(), chronological[i].volume),
-                          ],
-                          color: FitCoachColors.peach,
-                          barWidth: 3,
-                          isCurved: false,
-                          dotData: FlDotData(show: chronological.length < 10),
-                          belowBarData: BarAreaData(
-                            show: true,
-                            color:
-                                FitCoachColors.primary.withValues(alpha: 0.14),
-                          ),
-                        ),
-                      ],
-                    ),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Time logged',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 3),
+                      Text('Only durations you entered.',
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  )),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Text(
+                    summary.minutes > 0
+                        ? '${summary.minutes} min'
+                        : 'Not tracked',
+                    key: const ValueKey('progress-time'),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: FitCoachColors.highlight),
+                  )),
+                ],
+              ),
+              if (period == TrainingPeriod.week && goal > 0) ...[
+                const Divider(height: 28),
+                const Text('Your weekly goal',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Text(
+                    '${summary.trainingDays} of $goal planned training days completed',
+                    style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 10),
+                Semantics(
+                  label:
+                      '${summary.trainingDays} of $goal training days completed',
+                  child: LinearProgressIndicator(
+                    value: (summary.trainingDays / goal).clamp(0, 1),
+                    minHeight: 7,
+                    borderRadius: BorderRadius.circular(8),
+                    color: summary.trainingDays >= goal
+                        ? FitCoachColors.success
+                        : FitCoachColors.primary,
                   ),
                 ),
               ],
-            ),
+            ],
+          ),
+        ),
+        if (summary.entries.isEmpty) ...[
+          const SizedBox(height: 14),
+          Text(
+            state.workouts.isEmpty
+                ? 'Start with one activity. Save an exercise after your workout and your progress will appear here.'
+                : 'No activities logged in this period. Choose Month or Year to find earlier logs.',
           ),
         ],
         const SizedBox(height: 16),
-        FcCard(
-          child: Column(
+        FcPrimaryButton(
+          label: 'Log a workout',
+          icon: Icons.add_rounded,
+          onPressed: () => _go(3),
+        ),
+        TextButton(
+          onPressed: () => _go(state.hasProfile ? 2 : 1),
+          child: Text(state.hasPlan
+              ? 'Log an exercise from my plan'
+              : state.hasProfile
+                  ? 'Create a training plan'
+                  : 'Set up my profile'),
+        ),
+        if (summary.entries.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          FcCard(child: _activityChart(context, summary)),
+          const SizedBox(height: 16),
+          FcCard(
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const FcHeading(
-                'Personal records',
-                subtitle: 'All-time highest logged weight',
-              ),
-              if (stats.personalRecords.isEmpty)
-                const Text(
-                  'Log a weighted exercise to record your first best.',
-                ),
-              for (final record in stats.personalRecords.entries)
+              const FcHeading('What you trained',
+                  subtitle: 'How your saved activities are split'),
+              for (final category in summary.categories.entries)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    children: [
-                      const FcIconTile(Icons.fitness_center, size: 40),
-                      const SizedBox(width: 12),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(children: [
+                    Row(children: [
                       Expanded(
-                        child: Text(
-                          record.key,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
+                          child: Text(
+                              category.key == 'Flexibility'
+                                  ? 'Stretching'
+                                  : category.key,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600))),
                       const SizedBox(width: 8),
                       Text(
-                        '${record.value.toStringAsFixed(1)} kg',
-                        style: const TextStyle(color: FitCoachColors.peach),
+                          '${category.value} ${category.value == 1 ? 'activity' : 'activities'}',
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ]),
+                    const SizedBox(height: 9),
+                    Semantics(
+                      label:
+                          '${category.key}: ${(category.value / summary.entries.length * 100).round()} percent of saved activities',
+                      child: LinearProgressIndicator(
+                        value: category.value / summary.entries.length,
+                        minHeight: 7,
+                        borderRadius: BorderRadius.circular(8),
+                        color: switch (category.key) {
+                          'Strength' => FitCoachColors.primary,
+                          'Cardio' => FitCoachColors.teal,
+                          'Flexibility' => FitCoachColors.silver,
+                          _ => FitCoachColors.success,
+                        },
                       ),
-                    ],
-                  ),
-                ),
-              if (state.workouts.isNotEmpty)
-                Text(
-                  'Most volume: ${stats.topExercise ?? '—'}\nAverage per entry: ${stats.averageVolume.toStringAsFixed(0)} kg',
-                  style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ]),
                 ),
             ],
-          ),
-        ),
+          )),
+        ],
         const SizedBox(height: 16),
         FcCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const FcHeading(
-                'AI Coach insights',
-                subtitle: 'A next step based on your training',
+            child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const FcHeading('Your heaviest weights',
+                subtitle: 'Best saved weight for each exercise · all time'),
+            if (stats.personalRecords.isEmpty)
+              const Text('Your first weighted exercise will start this list.'),
+            for (final record in stats.personalRecords.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(children: [
+                  const FcIconTile(Icons.fitness_center, size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Text(record.key,
+                          style: const TextStyle(fontWeight: FontWeight.w600))),
+                  const SizedBox(width: 8),
+                  Text('${record.value.toStringAsFixed(1)} kg',
+                      style: const TextStyle(color: FitCoachColors.highlight)),
+                ]),
               ),
-              if (stats.sessions < 3)
-                Text(
-                  'Log ${3 - stats.sessions} more workout entries to unlock adaptive analysis.',
-                )
-              else
-                FcPrimaryButton(
-                  label: generating
-                      ? 'Reviewing your training…'
-                      : 'Generate adaptive update',
-                  icon: Icons.auto_awesome,
-                  loading: generating,
-                  onPressed: _generateAdaptive,
-                ),
-              if (state.adaptiveReport != null) ...[
-                const SizedBox(height: 20),
-                _reportPart(
-                  'Progress analysis',
-                  state.adaptiveReport!['progress_analysis'],
-                ),
-                _reportPart(
-                  'Recommendations',
-                  state.adaptiveReport!['adaptive_recommendations'],
-                ),
-                _reportPart(
-                  'Next-week targets',
-                  state.adaptiveReport!['next_week_targets'],
-                ),
-              ],
+          ],
+        )),
+        const SizedBox(height: 16),
+        FcCard(
+            child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const FcHeading('Your next step',
+                subtitle: 'Ask your coach to review all your saved workouts'),
+            if (stats.sessions < 3)
+              Text(
+                  'Log ${3 - stats.sessions} more ${3 - stats.sessions == 1 ? 'activity' : 'activities'} to unlock a coach review.')
+            else
+              FcPrimaryButton(
+                label: generating
+                    ? 'Reviewing your training…'
+                    : 'Review my progress',
+                icon: Icons.auto_awesome,
+                loading: generating,
+                onPressed: _generateAdaptive,
+              ),
+            if (state.adaptiveReport != null) ...[
+              const SizedBox(height: 20),
+              _reportPart('How you’re doing',
+                  state.adaptiveReport!['progress_analysis']),
+              _reportPart('What to focus on',
+                  state.adaptiveReport!['adaptive_recommendations']),
+              _reportPart('Your next steps',
+                  state.adaptiveReport!['next_week_targets']),
             ],
-          ),
-        ),
+          ],
+        )),
+        if (state.workouts.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          ProgressStrengthCard(summary: summary, allTime: stats),
+        ],
       ],
     );
   }
 
-  Widget _stat(String value, String label) => Expanded(
-        child: Column(
-          children: [
-            FittedBox(
-              child: Text(
-                value,
-                style:
-                    const TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 11, color: FitCoachColors.textMuted),
-            ),
-          ],
-        ),
-      );
+  Widget _activityChart(BuildContext context, TrainingSummary summary) {
+    final daysInMonth =
+        DateTime(summary.start.year, summary.start.month + 1, 0).day;
+    final labels = switch (period) {
+      TrainingPeriod.week => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      TrainingPeriod.month => [
+          '1–7',
+          '8–14',
+          '15–21',
+          '22–28',
+          if (daysInMonth > 28) '29–$daysInMonth'
+        ],
+      TrainingPeriod.year => [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec'
+        ],
+    };
+    // Two rows keep all month names readable on narrow screens. One shared
+    // scale ensures equal counts produce equal bar heights in both rows.
+    final peak = summary.buckets.fold<int>(1, math.max);
+    final groups = period == TrainingPeriod.year ? [0, 6] : [0];
+    final barHeight = 120 + MediaQuery.textScalerOf(context).scale(34);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const FcHeading('When you trained',
+            subtitle: 'Each bar counts saved exercises and activities'),
+        for (final start in groups) ...[
+          ActivityBars(
+            values: summary.buckets.sublist(start,
+                period == TrainingPeriod.year ? start + 6 : labels.length),
+            labels: labels.sublist(start,
+                period == TrainingPeriod.year ? start + 6 : labels.length),
+            height: barHeight,
+            showValues: true,
+            scaleMax: peak,
+          ),
+          const SizedBox(height: 12),
+        ],
+        Text(
+            switch (period) {
+              TrainingPeriod.week => 'Activities logged each day',
+              TrainingPeriod.month => 'Grouped by dates within this month',
+              TrainingPeriod.year => 'Activities logged each month',
+            },
+            style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+
   Widget _reportPart(String title, dynamic value) {
     final text = value is List
         ? value.map((item) => '• $item').join('\n')
@@ -349,13 +369,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
+          Text(title,
+              style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: FitCoachColors.textPrimary)),
           const SizedBox(height: 6),
           Text(text),
         ],
@@ -376,4 +393,34 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       if (mounted) setState(() => generating = false);
     }
   }
+}
+
+class _SummaryMetric extends StatelessWidget {
+  final String value;
+  final String label;
+  final String description;
+  const _SummaryMetric(
+      {super.key,
+      required this.value,
+      required this.label,
+      required this.description});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value,
+              style: const TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  color: FitCoachColors.textPrimary)),
+          const SizedBox(height: 4),
+          Text(label,
+              style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: FitCoachColors.textPrimary)),
+          const SizedBox(height: 5),
+          Text(description, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
 }
