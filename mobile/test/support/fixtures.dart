@@ -113,6 +113,9 @@ class TestCoachController extends FitCoachController {
   TestCoachController(this.initial);
   int generated = 0;
   Exception? generationFailure;
+  Exception? workoutFailure;
+  Future<void>? workoutSaveGate;
+  int workoutSaveAttempts = 0;
   int adaptive = 0;
   final added = <WorkoutEntry>[];
   final sent = <String>[];
@@ -132,9 +135,16 @@ class TestCoachController extends FitCoachController {
 
   @override
   Future<void> addWorkout(WorkoutEntry entry) async {
+    workoutSaveAttempts++;
+    if (workoutSaveGate != null) await workoutSaveGate;
+    if (workoutFailure != null) throw workoutFailure!;
     added.add(entry);
+    final saved = WorkoutEntry.fromJson({
+      ...entry.toStorageJson(),
+      'id': 1000 + state.requireValue.workouts.length,
+    });
     state = AsyncData(state.requireValue
-        .copyWith(workouts: [...state.requireValue.workouts, entry]));
+        .copyWith(workouts: [...state.requireValue.workouts, saved]));
   }
 
   @override

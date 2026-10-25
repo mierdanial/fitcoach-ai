@@ -327,7 +327,7 @@ class FirestoreService {
         workouts
             .map(
               (workout) =>
-                  workout.toJson(),
+                  workout.toStorageJson(),
             )
             .toList();
 

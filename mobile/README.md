@@ -29,3 +29,16 @@ flutter build apk --debug
 
 See [UI previews and validation](docs/UI_REDESIGN.md).
 
+## Log exercises from your plan
+
+1. Open **Workouts** and select the training day.
+2. Tap **Log exercise** on an exercise, or **Log next exercise** to follow the day's order.
+3. The exercise name is filled in automatically. Confirm the completed sets and reps, enter the weight in kg, and tap **Save exercise**. Use 0 kg for bodyweight exercises.
+4. The exercise shows **Logged today**, and **Log next exercise** moves to the next unfinished exercise. Saved entries appear in the existing workout history and progress screens.
+
+Exact sets and reps are prefilled. If the plan gives a range such as 8–12 reps, enter the actual reps completed. Timed exercises use activity type and total duration in whole minutes instead of treating seconds as repetitions.
+
+Check marks belong to the selected day's exercise and today's date. They are restored from saved workout entries when the app reopens; deleting the matching entry from workout history makes that exercise available again. **Open workout log** still opens the manual logger.
+
+After pulling this update, fully stop and relaunch the app so the SQLite version 3 upgrade runs. It preserves existing workouts, profile and chat. Plan links are stored in SQLite and Firestore without changing the workout payload sent to FastAPI.
+
