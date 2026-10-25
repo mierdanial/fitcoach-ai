@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fitcoach_ai/core/startup/app_startup.dart';
+import 'package:fitcoach_ai/core/startup/startup_ready.dart';
 import 'package:fitcoach_ai/core/theme/app_theme.dart';
 import 'package:fitcoach_ai/screens/startup_screen.dart';
 import 'package:fitcoach_ai/widgets/fc_animated_brand_mark.dart';
@@ -11,6 +12,7 @@ Widget startup({
   required Future<void> Function() initialize,
   Widget child = const Scaffold(body: Text('App ready')),
   bool reduceMotion = false,
+  bool reportReady = true,
 }) =>
     MaterialApp(
       theme: FitCoachTheme.dark,
@@ -18,7 +20,10 @@ Widget startup({
         data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
         child: child!,
       ),
-      home: AppStartup(initialize: initialize, child: child),
+      home: AppStartup(
+        initialize: initialize,
+        child: reportReady ? StartupReady(child: child) : child,
+      ),
     );
 
 void main() {
@@ -51,7 +56,7 @@ void main() {
     Future<void> initialize() async => calls++;
     await tester.pumpWidget(startup(initialize: initialize));
     await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.text('App ready'), findsNothing);
+    expect(find.byKey(const ValueKey('startup-cover')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
     expect(find.text('App ready'), findsOneWidget);
@@ -77,6 +82,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('App ready'), findsOneWidget);
     expect(find.byType(StartupScreen), findsNothing);
+  });
+
+  testWidgets('one cover stays opaque until the destination has rendered',
+      (tester) async {
+    final destination = Completer<void>();
+    await tester.pumpWidget(startup(
+      initialize: () async {},
+      reportReady: false,
+      child: FutureBuilder<void>(
+        future: destination.future,
+        builder: (context, snapshot) => snapshot.connectionState ==
+                ConnectionState.done
+            ? const StartupReady(child: Scaffold(body: Text('Training ready')))
+            : const Scaffold(body: Text('Loading training data')),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 2));
+    final cover = find.byKey(const ValueKey('startup-cover'));
+    expect(tester.widget<FadeTransition>(cover).opacity.value, 1);
+    expect(find.text('Training ready'), findsNothing);
+
+    destination.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Training ready'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.widget<FadeTransition>(cover).opacity.value,
+        inInclusiveRange(0.3, 0.7));
+    await tester.pumpAndSettle();
+    expect(cover, findsNothing);
+    expect(find.byType(StartupScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'ready content keeps its state and becomes tappable after the fade',
+      (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(startup(
+      initialize: () async {},
+      child: Scaffold(
+          body: FilledButton(
+        onPressed: () => taps++,
+        child: const Text('Start workout'),
+      )),
+    ));
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+        tester
+            .widget<IgnorePointer>(
+                find.byKey(const ValueKey('startup-destination')))
+            .ignoring,
+        isTrue);
+    await tester.tap(find.text('Start workout'), warnIfMissed: false);
+    expect(taps, 0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start workout'));
+    expect(taps, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('enabling reduced motion during the fade reveals the ready view',
+      (tester) async {
+    Future<void> initialize() async {}
+    await tester.pumpWidget(startup(initialize: initialize));
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('startup-cover')), findsOneWidget);
+    await tester
+        .pumpWidget(startup(initialize: initialize, reduceMotion: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('startup-cover')), findsNothing);
+    expect(find.text('App ready'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('failed startup can retry without building consumers early',

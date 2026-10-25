@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_service.dart';
+import '../core/startup/startup_ready.dart';
 import '../core/theme/app_theme.dart';
 import '../state/fitcoach_controller.dart';
 import '../state/navigation_controller.dart';
@@ -100,30 +101,32 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final asyncState = ref.watch(fitCoachProvider);
     final requested = ref.watch(navigationProvider);
-    return asyncState.when(
+    final screen = asyncState.when(
       loading: () => const StartupScreen(status: 'Loading your training…'),
-      error: (error, _) => Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const FcIconTile(Icons.cloud_off_outlined),
-                const SizedBox(height: 16),
-                Text(
-                  'Unable to initialise FitCoach AI.\n$error',
-                  textAlign: TextAlign.center,
+      error: (error, _) => StartupReady(
+          key: const ValueKey('training-load-error'),
+          child: Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const FcIconTile(Icons.cloud_off_outlined),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Unable to initialise FitCoach AI.\n$error',
+                      textAlign: TextAlign.center,
+                    ),
+                    TextButton(
+                      onPressed: () => ref.invalidate(fitCoachProvider),
+                      child: const Text('Try again'),
+                    ),
+                  ],
                 ),
-                TextButton(
-                  onPressed: () => ref.invalidate(fitCoachProvider),
-                  child: const Text('Try again'),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
-      ),
+          )),
       data: (state) {
         final current = requested < 0 || requested >= _screens.length
             ? 0
@@ -134,142 +137,155 @@ class _AppShellState extends ConsumerState<AppShell> {
                     : requested;
         _visited.add(current);
         final user = _authService.currentUser;
-        return FcBackground(
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            appBar: AppBar(
-              title: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const FcBrandMark(size: 28),
-                  const SizedBox(width: 10),
-                  Flexible(
-                      child: Text(
-                          current == 0 ? 'FitCoach AI' : _labels[current],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis)),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  tooltip: 'AI Coach',
-                  onPressed: () => _navigate(5, state),
-                  icon: const Icon(
-                    Icons.auto_awesome,
-                    color: FitCoachColors.accent,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-            drawer: NavigationDrawer(
-              selectedIndex: current,
-              onDestinationSelected: (index) {
-                Navigator.pop(context);
-                _navigate(index, state);
-              },
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        return StartupReady(
+            key: const ValueKey('training-content'),
+            child: FcBackground(
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                appBar: AppBar(
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const FcBrandMark(size: 52),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Your stronger self.',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(user?.email ?? 'Signed in'),
-                      const SizedBox(height: 8),
-                      Text(
-                        user?.emailVerified == true
-                            ? 'Email verified'
-                            : 'Email not verified',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      const FcBrandMark(size: 28),
+                      const SizedBox(width: 10),
+                      Flexible(
+                          child: Text(
+                              current == 0 ? 'FitCoach AI' : _labels[current],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis)),
                     ],
                   ),
+                  actions: [
+                    IconButton(
+                      tooltip: 'AI Coach',
+                      onPressed: () => _navigate(5, state),
+                      icon: const Icon(
+                        Icons.auto_awesome,
+                        color: FitCoachColors.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                 ),
-                for (var i = 0; i < _labels.length; i++)
-                  NavigationDrawerDestination(
-                    icon: Icon(_icons[i]),
-                    label: Text(_labels[i]),
-                  ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.logout),
-                  title: const Text('Sign out'),
-                  onTap: () {
+                drawer: NavigationDrawer(
+                  selectedIndex: current,
+                  onDestinationSelected: (index) {
                     Navigator.pop(context);
-                    _logout();
+                    _navigate(index, state);
                   },
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const FcBrandMark(size: 52),
+                          const SizedBox(height: 20),
+                          Text(
+                            'Your stronger self.',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(user?.email ?? 'Signed in'),
+                          const SizedBox(height: 8),
+                          Text(
+                            user?.emailVerified == true
+                                ? 'Email verified'
+                                : 'Email not verified',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (var i = 0; i < _labels.length; i++)
+                      NavigationDrawerDestination(
+                        icon: Icon(_icons[i]),
+                        label: Text(_labels[i]),
+                      ),
+                    const Divider(),
+                    ListTile(
+                      leading: const Icon(Icons.logout),
+                      title: const Text('Sign out'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _logout();
+                      },
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            body: SafeArea(
-              bottom: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: IndexedStack(
-                    index: current,
-                    children: [
-                      for (var i = 0; i < _screens.length; i++)
-                        if (_visited.contains(i) &&
-                            (i != 2 || state.hasProfile) &&
-                            (i != 5 || state.hasPlan))
-                          _screens[i]
-                        else
-                          const SizedBox.shrink(),
+                body: SafeArea(
+                  bottom: false,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
+                      child: IndexedStack(
+                        index: current,
+                        children: [
+                          for (var i = 0; i < _screens.length; i++)
+                            if (_visited.contains(i) &&
+                                (i != 2 || state.hasProfile) &&
+                                (i != 5 || state.hasPlan))
+                              _screens[i]
+                            else
+                              const SizedBox.shrink(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                bottomNavigationBar: Container(
+                  decoration: const BoxDecoration(
+                    gradient: FitCoachColors.cardGradient,
+                    border:
+                        Border(top: BorderSide(color: FitCoachColors.border)),
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(24)),
+                  ),
+                  child: NavigationBar(
+                    selectedIndex: _bottomPages.contains(current)
+                        ? _bottomPages.indexOf(current)
+                        : 1,
+                    onDestinationSelected: (index) =>
+                        _navigate(_bottomPages[index], state),
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home_rounded),
+                        label: 'Home',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.fitness_center),
+                        label: 'Workouts',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.auto_awesome_outlined),
+                        selectedIcon: Icon(Icons.auto_awesome),
+                        label: 'Coach',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.bar_chart_rounded),
+                        label: 'Progress',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.person_outline),
+                        selectedIcon: Icon(Icons.person),
+                        label: 'Profile',
+                      ),
                     ],
                   ),
                 ),
               ),
-            ),
-            bottomNavigationBar: Container(
-              decoration: const BoxDecoration(
-                gradient: FitCoachColors.cardGradient,
-                border: Border(top: BorderSide(color: FitCoachColors.border)),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: NavigationBar(
-                selectedIndex: _bottomPages.contains(current)
-                    ? _bottomPages.indexOf(current)
-                    : 1,
-                onDestinationSelected: (index) =>
-                    _navigate(_bottomPages[index], state),
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'Home',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.fitness_center),
-                    label: 'Workouts',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.auto_awesome_outlined),
-                    selectedIcon: Icon(Icons.auto_awesome),
-                    label: 'Coach',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.bar_chart_rounded),
-                    label: 'Progress',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.person_outline),
-                    selectedIcon: Icon(Icons.person),
-                    label: 'Profile',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
+            ));
       },
+    );
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context) ||
+              !TickerMode.valuesOf(context).enabled
+          ? Duration.zero
+          : const Duration(milliseconds: 500),
+      switchInCurve: Curves.easeInOutCubic,
+      switchOutCurve: Curves.easeInOutCubic,
+      child: screen,
     );
   }
 }

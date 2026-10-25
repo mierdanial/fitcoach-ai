@@ -50,7 +50,7 @@ void main() {
     await tester.tap(find.text('Progress').last);
     await tester.pumpAndSettle();
     expect(container.read(navigationProvider), 4);
-    expect(find.text('See your progress.'), findsOneWidget);
+    expect(find.text('Your progress'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('new users reach profile instead of an inaccessible plan',
@@ -140,7 +140,11 @@ void main() {
         state: const FitCoachState());
     await tester.tap(find.text('Year'));
     await tester.pumpAndSettle();
-    expect(find.text('0 workout entries in this period'), findsOneWidget);
+    expect(find.text('This year so far'), findsOneWidget);
+    expect(
+        find.text(
+            'Start with one activity. Save an exercise after your workout and your progress will appear here.'),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

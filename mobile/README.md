@@ -1,6 +1,6 @@
 # FitCoach AI mobile
 
-Flutter Android application with a Coach Ring palette: warm charcoal, logo orange, ivory, peach and muted sage across authentication, Home, training plans, workout logging, Progress, Profile and AI Coach.
+Flutter Android application with a restrained charcoal, slate and soft blue interface across authentication, Home, training plans, workout logging, Progress, Profile and AI Coach. The Coach Ring logo keeps its original orange.
 
 Use the [Windows run guide](../RUN_WINDOWS.md) for backend setup, emulator and phone instructions. Existing Firebase configuration and vendored Firebase packages are retained.
 
@@ -31,9 +31,9 @@ See [UI previews and validation](docs/UI_REDESIGN.md).
 
 ## Coach Ring logo
 
-The selected orange Coach Ring mark appears in the welcome, sign-in, registration, app header, account menu and AI Coach welcome view. Android uses the same artwork for its launcher and startup screen, with adaptive icons and an Android 13 themed-icon variant. Orange actions and warm neutral surfaces carry the logo's palette throughout the app.
+The selected orange Coach Ring mark appears in the welcome, sign-in, registration, app header, account menu and AI Coach welcome view. Android uses the same artwork for its launcher and startup screen, with adaptive icons and an Android 13 themed-icon variant. The interface uses soft blue actions, cool neutral surfaces and readable soft-white text. Logo colours are defined separately from the interface accents.
 
-At startup, the ring and coach dot orbit the centre sparkle while Firebase initializes. A brief 1.2-second introduction runs alongside initialization, followed by a fade into the existing authentication flow. Session restoration and local training-data loading use the same branded screen. Initialization errors offer **Try again**. Reduced-motion settings keep the logo still and skip the introduction delay and fade; animation pauses when the app leaves the foreground. No external animation package or network asset is required.
+At startup, the ring and coach dot orbit the centre sparkle while Firebase initializes. A brief 1.2-second introduction runs alongside initialization. One loading screen stays visible while authentication and training data settle; after the destination renders, a 500 ms fade reveals it underneath. Later training-data loads also fade into the app. Initialization errors offer **Try again**. Reduced-motion settings keep the logo still and skip the introduction delay and fade; animation pauses when the app leaves the foreground. No external animation package or network asset is required.
 
 After pulling the update, stop the app completely and run the Windows launcher again. A full build and relaunch is needed to update native icons; hot reload alone does not refresh them. Existing accounts and local workout data are retained. If the launcher keeps showing an old cached icon, restart the device before considering any reinstall.
 
@@ -52,3 +52,12 @@ Check marks belong to the selected day's exercise and today's date. They are res
 
 After pulling this update, fully stop and relaunch the app so the SQLite version 3 upgrade runs. It preserves existing workouts, profile and chat. Plan links are stored in SQLite and Firestore without changing the workout payload sent to FastAPI.
 
+
+## Understanding Progress
+
+- **Days trained** counts dates with a saved workout. **Activities logged** counts each saved exercise, run, stretch or recovery activity. Two exercises on one date count as 2 activities and 1 training day.
+- **Time logged** adds only durations you entered. Sets and reps do not automatically track minutes.
+- Choose **Week**, **Month** or **Year** to change the summary, activity chart and lifting totals. A weekly goal appears when training days are set in your profile.
+- **Log a workout** opens the manual logger. The action below it leads to your plan or the setup step you still need. **How this works** explains the complete flow and the numbers.
+- **Your heaviest weights** clearly shows all-time best saved weights. **Lifting details** expands to show total weight (sets × reps × weight), labelled lifting history and all-time totals.
+- **Review my progress** unlocks after 3 saved activities and keeps the existing AI review using your full history.

@@ -1,24 +1,24 @@
-# FitCoach AI · Coach Ring UI
+# FitCoach AI · Slate UI and clearer Progress
 
-The selected Coach Ring logo now guides the app's colours across welcome, sign-in, registration, password reset, verification, Home, training plans, workout logging, Progress, Profile and AI Coach.
+A restrained fitness interface uses charcoal and slate surfaces, soft-white text, muted blue actions and a small amount of teal. The approved Coach Ring logo remains orange, including its startup animation. Branding colours are independent of the interface palette.
 
 ## Palette
 
 | Role | Colour | Use |
 | --- | --- | --- |
-| Logo orange | `#FF5A36` | Primary actions, progress and selected controls |
-| Charcoal | `#141312` | App and native startup backgrounds |
-| Warm surface | `#211F1C` | Cards, dialogs and sheets |
-| Ivory | `#F9F5F0` | Primary text |
-| Soft coral | `#FF997A` | Links, focus outlines and navigation accents |
-| Peach | `#F2BE97` | Secondary highlights and chart gradients |
-| Muted sage | `#B8CCAF` | Completion states and supporting chart categories |
+| Charcoal | `#111419` | App and native startup backgrounds |
+| Slate | `#1A2029` | Cards, dialogs and sheets |
+| Soft blue | `#8DAEDB` | Primary actions and progress |
+| Blue highlight | `#A1BCE1` | Links, focus outlines and selected navigation |
+| Soft white | `#EDF1F7` | Primary text |
+| Muted teal | `#8EBEB4` | Supporting activity categories |
+| Logo orange | `#FF5A36` | Coach Ring artwork |
 
-Primary actions use near-black labels (`#0F100D`) on orange for a measured 6.15:1 contrast ratio. Body text, links and muted labels retain at least 4.5:1 contrast on the main card and raised surfaces. Error and warning colours retain their separate meanings.
+Primary actions use dark labels (`#111A27`) on soft blue for a measured 7.67:1 contrast ratio. Secondary text and muted labels exceed 4.5:1 on the main card and raised surfaces. Matte buttons, subtle card gradients and neutral shadows keep large surfaces subdued. Error and warning colours keep their separate meanings.
 
 ## Preview
 
-Rendered from the actual Flutter widgets at 390 × 844 with synthetic test data. These are UI previews, not a user's health records or a physical-device recording.
+Rendered from actual Flutter widgets at 390 × 844 using synthetic test data. These are UI previews, not a user's health records or a physical-device recording.
 
 | Welcome | Home | Training plan |
 | --- | --- | --- |
@@ -28,36 +28,53 @@ Rendered from the actual Flutter widgets at 390 × 844 with synthetic test data.
 | --- | --- | --- |
 | ![Coach](ui/coach.png) | ![Progress](ui/progress.png) | ![Profile](ui/profile.png) |
 
-### Animated startup
+## Progress in plain language
 
-![Coach Ring startup animation](ui/startup.gif)
+- **Days trained** counts dates with a saved workout. **Activities logged** counts individual saved exercises and activities. Several exercises on one date still count as one training day.
+- **Time logged** totals entered durations. If no minutes were recorded, it says **Not tracked**. Sets and reps never invent a session duration.
+- **Week / Month / Year** changes the summary, activity chart, category breakdown and lifting totals. A weekly goal appears when the profile includes training days.
+- **Log a workout** opens the manual logger. The next action opens the user's plan, plan creation or profile setup as appropriate.
+- **How this works** explains the save-and-review flow, sets/reps, activity counts, time, weight records and the AI review.
+- Activity bars display counts and full day/month abbreviations. Year uses two readable rows with one shared vertical scale. Monthly labels respect the number of days in that month.
+- Category rows show names and activity counts. **Your heaviest weights** is explicitly marked **all time**, even when another date range is selected.
+- **Review my progress** unlocks after 3 saved activities. It uses the existing adaptive review endpoint and full training history. Report sections use plain-language headings.
+- **Lifting details** is collapsed initially. It explains sets × reps × weight with a concrete example, labels the date and kg axes, identifies each activity in a tooltip and excludes zero-weight activities from the lifting chart. Existing all-time totals remain available here.
 
-Android first displays the native Coach Ring artwork on charcoal while the Flutter engine starts. Flutter then rotates the ring and coach dot around the gently pulsing sparkle while Firebase initializes. The 1.2-second introduction runs concurrently with initialization; the app never builds Firebase-dependent screens before initialization succeeds.
+| Activity and records | Help guide |
+| --- | --- |
+| ![Activity details](ui/progress_details.png) | ![Progress help](ui/progress_help.png) |
 
-The existing authentication gate still chooses welcome, email verification or the signed-in app. Session restoration and training-data loading use the same branded loading view. Initialization failures show a retry action. Backgrounding pauses the animation; reduced motion shows the static mark and skips the introduction delay and transition. Initialization runs once per app startup and does not replay when switching tabs.
+| First use | Optional lifting details |
+| --- | --- |
+| ![Empty progress](ui/progress_empty.png) | ![Lifting details](ui/progress_lifting.png) |
 
-## Existing behaviour
+## Smooth startup
 
-- Bottom navigation, drawer destinations and setup prerequisites are preserved.
-- Training plans retain day selection, exercise cues, nutrition, recovery, generation/regeneration and retrieved sources. Per-exercise logging still prefills the exercise, sets and reps, asks for weight, and restores today's completion from saved workout entries.
-- Workout history, Strength/Cardio/Flexibility/Recovery entry, deletion, weekly/monthly/yearly progress and personal records retain their existing calculations.
-- AI Coach retains suggestions, Markdown replies, saved chat, confirmation before clearing and source evidence.
-- Firebase Authentication, Google sign-in, email verification, Firestore, SQLite, FastAPI and RAG keep their existing configuration, storage and request formats.
-- No production dependency, backend change or data migration is introduced.
+![Coach Ring loading and fade into Home](ui/startup.gif)
+
+Android displays the native Coach Ring on charcoal while the Flutter engine starts. Flutter animates the ring and coach dot around the gently pulsing sparkle. The 1.2-second introduction runs alongside Firebase initialization.
+
+One startup cover stays visible while the authentication gate chooses welcome, email verification or the signed-in app and training data loads. `StartupReady` reports the destination's first rendered frame, including recoverable error views. A 500 ms eased fade then removes the cover over the already-built screen. Input and destination semantics become available when the fade finishes. Later training-data loads also fade into their destination.
+
+Firebase consumers remain gated until initialization succeeds. Initialization failures offer retry. Reduced motion keeps the logo still and skips the intro delay and fade; backgrounding pauses the logo animation. Startup does not replay when switching tabs.
+
+## Preserved functionality
+
+Authentication, Google sign-in, email verification, Firestore, SQLite, workout and per-exercise plan logging, progress calculations, AI Coach, FastAPI and RAG retain their existing services, configuration, storage and request formats. No production dependency, backend change or data migration is introduced.
 
 ## Validation
 
 Validated with Flutter 3.47.8 / Dart 3.13.7:
 
 - Dart analysis: no issues.
-- 53 tests passed, including initialization gating, startup retry, reduced motion, background pause/resume, disposal and the existing UI/API/workout regression suite.
-- Debug Dart bundle compilation succeeded.
-- Android resources compiled and linked with AAPT2 and API 36.
-- Main screens visually checked from Flutter renders; existing tests cover 320-pixel screens at 1.3× text, and startup retry is checked at 320 × 568 with 2× text.
+- 65 tests passed, covering startup readiness, fade timing and input, reduced motion, lifecycle/disposal, Progress explanations and setup actions, date scope, coach-review eligibility, chart data and existing UI/API/workout regressions.
+- Debug Dart bundle compiled successfully.
+- Android resources compiled and linked with AAPT2 / API 36.
+- Main screens and loading-to-Home transition checked from Flutter renders. Small-screen tests cover 320-pixel widths, larger text, the help sheet and startup errors.
 
-A full APK build and physical-device run were not performed for this update. Live Firebase sign-in and backend/RAG calls still require a configured device and credentials.
+A full APK build and physical-device run were not performed for this update. Live Firebase sign-in and backend/RAG calls require a configured device and credentials.
 
-Run the complete Android build in your configured local environment:
+To run the complete Android build locally:
 
 ```sh
 cd mobile

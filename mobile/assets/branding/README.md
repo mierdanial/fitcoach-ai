@@ -6,9 +6,9 @@ The approved mark uses an orange tile (`#FF5A36`), an open white ring and centra
 
 The Flutter `FcBrandMark` widget uses `coach_ring.png`, with 2x, 3x and 4x density variants. The PNGs retain the selected rounded corners and transparency. This shared widget supplies the welcome/sign-in, registration, application header, account menu and AI Coach welcome mark.
 
-Android assets include legacy launcher PNGs, mask-safe adaptive foreground artwork on orange, an Android 13 monochrome layer with a small gap around the coach dot, and startup artwork for older Android and Android 12+. The launcher artwork is optically sized for the platform's icon masks. The native startup background matches the Flutter charcoal background (`#141312`).
+Android assets include legacy launcher PNGs, mask-safe adaptive foreground artwork on orange, an Android 13 monochrome layer with a small gap around the coach dot, and startup artwork for older Android and Android 12+. The launcher artwork is optically sized for the platform's icon masks. The native startup background matches the Flutter charcoal background (`#111419`).
 
-`lib/widgets/fc_animated_brand_mark.dart` paints the same 528 × 528 SVG geometry for startup. The orange tile stays still, the white ring and dark coach dot rotate together, and the centre sparkle pulses gently. Keep its geometry in sync if the master artwork changes. The animated mark respects reduced motion, ticker visibility and app lifecycle; the shared static `FcBrandMark` is unchanged.
+`lib/widgets/fc_animated_brand_mark.dart` paints the same 528 × 528 SVG geometry for startup. The orange tile stays still, the white ring and dark coach dot rotate together, and the centre sparkle pulses gently. Keep its geometry in sync if the master artwork changes. The animated mark uses dedicated `logoOrange` and `logoInk` colours, independent of UI accents. It respects reduced motion, ticker visibility and app lifecycle; the shared static `FcBrandMark` is unchanged.
 
 ## Regenerate
 

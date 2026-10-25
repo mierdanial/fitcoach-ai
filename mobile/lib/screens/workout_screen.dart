@@ -36,7 +36,7 @@ class WorkoutScreen extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       Text(
-                        '${state.workouts.length} entries in your training journal',
+                        '${state.workouts.length} activities saved in your workout history',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -104,7 +104,7 @@ class WorkoutScreen extends ConsumerWidget {
                                         Text(
                                           '${result.status} · ${result.difference >= 0 ? '+' : ''}${result.difference.toStringAsFixed(0)} kg',
                                           style: const TextStyle(
-                                            color: FitCoachColors.peach,
+                                            color: FitCoachColors.highlight,
                                           ),
                                         ),
                                       ],

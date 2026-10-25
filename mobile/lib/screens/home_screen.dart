@@ -53,7 +53,7 @@ class HomeScreen extends ConsumerWidget {
               onPressed: () => go(1),
               icon: const FcIconTile(
                 Icons.person_outline,
-                color: FitCoachColors.peach,
+                color: FitCoachColors.highlight,
               ),
             ),
           ],
@@ -168,8 +168,8 @@ class HomeScreen extends ConsumerWidget {
                   child: _Metric(
                     Icons.fitness_center,
                     '${state.workouts.length}',
-                    'Entries logged',
-                    FitCoachColors.peach,
+                    'Activities',
+                    FitCoachColors.highlight,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -179,7 +179,7 @@ class HomeScreen extends ConsumerWidget {
                     Icons.timer_outlined,
                     '${week.minutes}',
                     'Min this week',
-                    FitCoachColors.sage,
+                    FitCoachColors.teal,
                   ),
                 ),
               ],
