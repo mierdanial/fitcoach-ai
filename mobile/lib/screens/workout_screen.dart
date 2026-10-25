@@ -104,7 +104,7 @@ class WorkoutScreen extends ConsumerWidget {
                                         Text(
                                           '${result.status} · ${result.difference >= 0 ? '+' : ''}${result.difference.toStringAsFixed(0)} kg',
                                           style: const TextStyle(
-                                            color: FitCoachColors.cyan,
+                                            color: FitCoachColors.peach,
                                           ),
                                         ),
                                       ],

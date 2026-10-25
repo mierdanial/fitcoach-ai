@@ -1,6 +1,6 @@
 # FitCoach AI mobile
 
-Flutter Android application with a navy, blue and purple interface for authentication, Home, training plans, workout logging, Progress, Profile and AI Coach.
+Flutter Android application with a Coach Ring palette: warm charcoal, logo orange, ivory, peach and muted sage across authentication, Home, training plans, workout logging, Progress, Profile and AI Coach.
 
 Use the [Windows run guide](../RUN_WINDOWS.md) for backend setup, emulator and phone instructions. Existing Firebase configuration and vendored Firebase packages are retained.
 
@@ -31,7 +31,9 @@ See [UI previews and validation](docs/UI_REDESIGN.md).
 
 ## Coach Ring logo
 
-The selected orange Coach Ring mark appears in the welcome, sign-in, registration, app header, account menu and AI Coach welcome view. Android uses the same artwork for its launcher and startup screen, with adaptive icons and an Android 13 themed-icon variant. The rest of the app retains its navy, blue and purple theme.
+The selected orange Coach Ring mark appears in the welcome, sign-in, registration, app header, account menu and AI Coach welcome view. Android uses the same artwork for its launcher and startup screen, with adaptive icons and an Android 13 themed-icon variant. Orange actions and warm neutral surfaces carry the logo's palette throughout the app.
+
+At startup, the ring and coach dot orbit the centre sparkle while Firebase initializes. A brief 1.2-second introduction runs alongside initialization, followed by a fade into the existing authentication flow. Session restoration and local training-data loading use the same branded screen. Initialization errors offer **Try again**. Reduced-motion settings keep the logo still and skip the introduction delay and fade; animation pauses when the app leaves the foreground. No external animation package or network asset is required.
 
 After pulling the update, stop the app completely and run the Windows launcher again. A full build and relaunch is needed to update native icons; hot reload alone does not refresh them. Existing accounts and local workout data are retained. If the launcher keeps showing an old cached icon, restart the device before considering any reinstall.
 

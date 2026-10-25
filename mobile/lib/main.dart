@@ -1,22 +1,26 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth/auth_gate.dart';
+import 'core/startup/app_startup.dart';
 import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
 
   runApp(
     const ProviderScope(
       child: FitCoachApp(),
     ),
+  );
+}
+
+Future<void> _initializeFirebase() async {
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
   );
 }
 
@@ -31,12 +35,16 @@ class FitCoachApp extends StatelessWidget {
   ) {
     return MaterialApp(
       title: 'FitCoach AI',
-
       debugShowCheckedModeBanner: false,
-
       theme: FitCoachTheme.dark,
-
-      home: const AuthGate(),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: FitCoachTheme.systemUiOverlay,
+        child: child!,
+      ),
+      home: AppStartup(
+        initialize: _initializeFirebase,
+        child: const AuthGate(),
+      ),
     );
   }
 }

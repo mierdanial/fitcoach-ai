@@ -12,6 +12,7 @@ import 'plan_screen.dart';
 import 'workout_screen.dart';
 import 'dashboard_screen.dart';
 import 'coach_screen.dart';
+import 'startup_screen.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -100,8 +101,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final asyncState = ref.watch(fitCoachProvider);
     final requested = ref.watch(navigationProvider);
     return asyncState.when(
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const StartupScreen(status: 'Loading your training…'),
       error: (error, _) => Scaffold(
         body: Center(
           child: Padding(
@@ -156,7 +156,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   onPressed: () => _navigate(5, state),
                   icon: const Icon(
                     Icons.auto_awesome,
-                    color: FitCoachColors.purple,
+                    color: FitCoachColors.accent,
                   ),
                 ),
                 const SizedBox(width: 8),

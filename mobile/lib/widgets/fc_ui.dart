@@ -10,16 +10,7 @@ class FcBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(-0.9, -1.1),
-            radius: 1.5,
-            colors: [
-              Color(0xFF203C86),
-              Color(0xFF101E49),
-              FitCoachColors.background,
-            ],
-            stops: [0, 0.38, 1],
-          ),
+          gradient: FitCoachColors.backgroundGradient,
         ),
         child: child,
       );
@@ -89,12 +80,12 @@ class FcPrimaryButton extends StatelessWidget {
             gradient: FitCoachColors.primaryGradient,
             borderRadius: BorderRadius.circular(17),
             border:
-                Border.all(color: FitCoachColors.cyan.withValues(alpha: 0.65)),
+                Border.all(color: FitCoachColors.accent.withValues(alpha: 0.7)),
             boxShadow: [
               BoxShadow(
-                color: FitCoachColors.blue.withValues(alpha: 0.22),
-                blurRadius: 22,
-                offset: const Offset(0, 6),
+                color: FitCoachColors.primary.withValues(alpha: 0.12),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
@@ -104,8 +95,8 @@ class FcPrimaryButton extends StatelessWidget {
               backgroundColor: Colors.transparent,
               disabledBackgroundColor: Colors.transparent,
               shadowColor: Colors.transparent,
-              foregroundColor: Colors.white,
-              disabledForegroundColor: Colors.white,
+              foregroundColor: FitCoachColors.onPrimary,
+              disabledForegroundColor: FitCoachColors.onPrimary,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -116,7 +107,7 @@ class FcPrimaryButton extends StatelessWidget {
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: FitCoachColors.onPrimary,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -140,7 +131,7 @@ class FcIconTile extends StatelessWidget {
   const FcIconTile(
     this.icon, {
     super.key,
-    this.color = FitCoachColors.purple,
+    this.color = FitCoachColors.accent,
     this.size = 48,
   });
   @override
@@ -251,14 +242,14 @@ class _RingPainter extends CustomPainter {
       0,
       math.pi * 2,
       false,
-      paint..color = const Color(0xFF2C3D77),
+      paint..color = FitCoachColors.border,
     );
     if (value > 0) {
       paint.shader = const SweepGradient(
         colors: [
-          FitCoachColors.cyan,
-          FitCoachColors.blue,
-          FitCoachColors.purple,
+          FitCoachColors.peach,
+          FitCoachColors.accent,
+          FitCoachColors.primary,
         ],
         transform: GradientRotation(-math.pi / 2),
       ).createShader(rect);
@@ -292,7 +283,7 @@ class _DumbbellPainter extends CustomPainter {
     canvas.drawOval(
       const Rect.fromLTWH(-92, 40, 184, 32),
       Paint()
-        ..color = FitCoachColors.purple.withValues(alpha: 0.22)
+        ..color = Colors.black.withValues(alpha: 0.3)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
     );
     canvas.rotate(-0.35);
@@ -312,41 +303,41 @@ class _DumbbellPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.2
-          ..color = FitCoachColors.cyan.withValues(alpha: 0.65),
+          ..color = FitCoachColors.peach.withValues(alpha: 0.45),
       );
     }
 
     piece(
         const Rect.fromLTWH(-75, -10, 150, 20),
         [
-          FitCoachColors.cyan,
-          const Color(0xFF6775DF),
-          const Color(0xFF222A73),
+          FitCoachColors.peach,
+          const Color(0xFFBA8261),
+          const Color(0xFF4B3327),
         ],
         7);
     for (final side in [-1, 1]) {
       piece(
           Rect.fromLTWH(side < 0 ? -79 : 37, -51, 42, 102),
           [
-            FitCoachColors.cyan,
-            const Color(0xFF4661E0),
-            const Color(0xFF171C5E),
-            FitCoachColors.purple,
+            FitCoachColors.peach,
+            const Color(0xFFB66B47),
+            const Color(0xFF462C21),
+            FitCoachColors.primary,
           ],
           17);
       piece(
           Rect.fromLTWH(side < 0 ? -93 : 69, -39, 24, 78),
           [
-            const Color(0xFF80AAFF),
-            const Color(0xFF272B91),
-            FitCoachColors.purple,
+            FitCoachColors.sand,
+            const Color(0xFF80492F),
+            FitCoachColors.primary,
           ],
           11);
       piece(
           Rect.fromLTWH(side < 0 ? -101 : 88, -12, 13, 24),
           [
-            FitCoachColors.cyan,
-            const Color(0xFF3843AF),
+            FitCoachColors.peach,
+            const Color(0xFF8A5237),
           ],
           6);
     }

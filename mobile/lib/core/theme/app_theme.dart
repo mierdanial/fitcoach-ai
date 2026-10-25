@@ -2,56 +2,102 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class FitCoachColors {
-  static const background = Color(0xFF070F2B);
-  static const surface = Color(0xFF14234B);
-  static const surfaceHover = Color(0xFF1E3262);
-  static const input = Color(0xFF0C1838);
-  static const border = Color(0xFF2D4275);
-  static const blue = Color(0xFF5684FF);
-  static const cyan = Color(0xFF59D5FF);
-  static const purple = Color(0xFFA17AFF);
-  static const success = Color(0xFF52D9B0);
-  // Compatibility names for existing screen accents.
-  static const green = blue;
-  static const lime = cyan;
-  static const warning = Color(0xFFFFD181);
-  static const danger = Color(0xFFFF859E);
-  static const textPrimary = Color(0xFFF6F8FF);
-  static const textSecondary = Color(0xFFC5CEEB);
-  static const textMuted = Color(0xFF9BAACF);
+  // Orange and ink match the approved Coach Ring vector master.
+  static const primary = Color(0xFFFF5A36);
+  static const onPrimary = Color(0xFF0F100D);
+  static const accent = Color(0xFFFF997A);
+  static const peach = Color(0xFFF2BE97);
+  static const sage = Color(0xFFB8CCAF);
+  static const sand = Color(0xFFE4D2B5);
+  static const background = Color(0xFF141312);
+  static const surface = Color(0xFF211F1C);
+  static const surfaceHover = Color(0xFF302C27);
+  static const input = Color(0xFF191715);
+  static const border = Color(0xFF49423A);
+  static const primaryContainer = Color(0xFF4B2A20);
+  static const success = Color(0xFFB8CCAF);
+  static const warning = Color(0xFFEEC07B);
+  static const danger = Color(0xFFFF9B94);
+  static const textPrimary = Color(0xFFF9F5F0);
+  static const textSecondary = Color(0xFFD3C8BD);
+  static const textMuted = Color(0xFFABA197);
+  static const backgroundGradient = RadialGradient(
+    center: Alignment(-0.9, -1.1),
+    radius: 1.5,
+    colors: [Color(0xFF36271F), Color(0xFF201B17), background],
+    stops: [0, 0.38, 1],
+  );
   static const primaryGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF50BCFF), Color(0xFF5261FF), Color(0xFF762FFF)],
-    stops: [0, 0.45, 1],
+    colors: [Color(0xFFFF936C), Color(0xFFFF704A), primary],
+    stops: [0, 0.55, 1],
   );
   static const cardGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1B3064), Color(0xFF101D43)],
+    colors: [Color(0xFF28241F), Color(0xFF1D1C1A)],
+  );
+  static const messageGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [primaryContainer, Color(0xFF34271F)],
   );
 }
 
 class FitCoachTheme {
+  static const systemUiOverlay = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: FitCoachColors.background,
+    systemNavigationBarIconBrightness: Brightness.light,
+  );
+
   static ThemeData get dark {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: FitCoachColors.primary,
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: FitCoachColors.primary,
+      onPrimary: FitCoachColors.onPrimary,
+      primaryContainer: FitCoachColors.primaryContainer,
+      onPrimaryContainer: FitCoachColors.peach,
+      secondary: FitCoachColors.sand,
+      onSecondary: FitCoachColors.onPrimary,
+      secondaryContainer: FitCoachColors.primaryContainer,
+      onSecondaryContainer: FitCoachColors.peach,
+      tertiary: FitCoachColors.sage,
+      onTertiary: FitCoachColors.onPrimary,
+      surface: FitCoachColors.surface,
+      surfaceDim: FitCoachColors.background,
+      surfaceBright: FitCoachColors.surfaceHover,
+      surfaceContainerLowest: FitCoachColors.background,
+      surfaceContainerLow: FitCoachColors.input,
+      surfaceContainer: FitCoachColors.surface,
+      surfaceContainerHigh: FitCoachColors.surface,
+      surfaceContainerHighest: FitCoachColors.surfaceHover,
+      onSurface: FitCoachColors.textPrimary,
+      onSurfaceVariant: FitCoachColors.textSecondary,
+      surfaceTint: Colors.transparent,
+      error: FitCoachColors.danger,
+      onError: FitCoachColors.onPrimary,
+      outline: FitCoachColors.border,
+      outlineVariant: FitCoachColors.border,
+      inverseSurface: FitCoachColors.textPrimary,
+      onInverseSurface: FitCoachColors.onPrimary,
+    );
     final base = ThemeData(
-        useMaterial3: true, brightness: Brightness.dark, fontFamily: 'Roboto');
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      fontFamily: 'Roboto',
+      colorScheme: scheme,
+    );
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
     );
     return base.copyWith(
       scaffoldBackgroundColor: FitCoachColors.background,
-      colorScheme: const ColorScheme.dark(
-        primary: FitCoachColors.blue,
-        onPrimary: Colors.white,
-        secondary: FitCoachColors.purple,
-        onSecondary: Colors.white,
-        tertiary: FitCoachColors.cyan,
-        surface: FitCoachColors.surface,
-        onSurface: FitCoachColors.textPrimary,
-        error: FitCoachColors.danger,
-        outline: FitCoachColors.border,
-      ),
       textTheme: base.textTheme
           .apply(
             bodyColor: FitCoachColors.textPrimary,
@@ -98,7 +144,7 @@ class FitCoachTheme {
         foregroundColor: FitCoachColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
+        systemOverlayStyle: systemUiOverlay,
         titleTextStyle: TextStyle(
             fontFamily: 'Roboto', fontSize: 19, fontWeight: FontWeight.w700),
       ),
@@ -128,13 +174,14 @@ class FitCoachTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: FitCoachColors.blue, width: 1.5),
+          borderSide:
+              const BorderSide(color: FitCoachColors.accent, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: FitCoachColors.blue,
-          foregroundColor: Colors.white,
+          backgroundColor: FitCoachColors.primary,
+          foregroundColor: FitCoachColors.onPrimary,
           minimumSize: const Size(48, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle: const TextStyle(
@@ -144,8 +191,8 @@ class FitCoachTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: FitCoachColors.blue,
-          foregroundColor: Colors.white,
+          backgroundColor: FitCoachColors.primary,
+          foregroundColor: FitCoachColors.onPrimary,
           minimumSize: const Size(48, 52),
           shape: shape,
         ),
@@ -159,11 +206,11 @@ class FitCoachTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: FitCoachColors.cyan),
+        style: TextButton.styleFrom(foregroundColor: FitCoachColors.accent),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: FitCoachColors.input,
-        selectedColor: FitCoachColors.blue.withValues(alpha: 0.25),
+        selectedColor: FitCoachColors.primaryContainer,
         side: const BorderSide(color: FitCoachColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         labelStyle: const TextStyle(
@@ -176,19 +223,19 @@ class FitCoachTheme {
       tabBarTheme: const TabBarThemeData(
         labelColor: FitCoachColors.textPrimary,
         unselectedLabelColor: FitCoachColors.textMuted,
-        indicatorColor: FitCoachColors.purple,
+        indicatorColor: FitCoachColors.accent,
         dividerColor: FitCoachColors.border,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: FitCoachColors.blue.withValues(alpha: 0.24),
+        indicatorColor: FitCoachColors.primaryContainer,
         height: 72,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontFamily: 'Roboto',
             color: states.contains(WidgetState.selected)
-                ? Colors.white
+                ? FitCoachColors.accent
                 : FitCoachColors.textMuted,
             fontSize: 11,
             fontWeight: states.contains(WidgetState.selected)
@@ -199,18 +246,45 @@ class FitCoachTheme {
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? Colors.white
+                ? FitCoachColors.accent
                 : FitCoachColors.textMuted,
             size: 23,
           ),
         ),
       ),
+      navigationDrawerTheme: const NavigationDrawerThemeData(
+        backgroundColor: FitCoachColors.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: FitCoachColors.primaryContainer,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: FitCoachColors.surface,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: FitCoachColors.textMuted,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: FitCoachColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: shape,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: FitCoachColors.accent,
+        selectionColor: FitCoachColors.primary.withValues(alpha: 0.3),
+        selectionHandleColor: FitCoachColors.accent,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: FitCoachColors.accent,
+        linearTrackColor: FitCoachColors.border,
+      ),
       dividerColor: FitCoachColors.border,
       snackBarTheme: SnackBarThemeData(
         backgroundColor: FitCoachColors.surfaceHover,
         behavior: SnackBarBehavior.floating,
-        contentTextStyle:
-            const TextStyle(fontFamily: 'Roboto', color: Colors.white),
+        contentTextStyle: const TextStyle(
+            fontFamily: 'Roboto', color: FitCoachColors.textPrimary),
         shape: shape,
       ),
     );

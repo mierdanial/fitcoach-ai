@@ -156,7 +156,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   const Icon(
                     Icons.fitness_center,
                     size: 18,
-                    color: FitCoachColors.purple,
+                    color: FitCoachColors.accent,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -293,7 +293,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     ),
                     trailing: Text(
                       source.score.toStringAsFixed(2),
-                      style: const TextStyle(color: FitCoachColors.cyan),
+                      style: const TextStyle(color: FitCoachColors.peach),
                     ),
                   ),
               ],
@@ -347,7 +347,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Rest: ${exercise.rest}',
-                        style: const TextStyle(color: FitCoachColors.cyan)),
+                        style: const TextStyle(color: FitCoachColors.peach)),
                     if (exercise.coachingCue.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(exercise.coachingCue),
@@ -441,7 +441,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            leading: Icon(icon, color: FitCoachColors.purple, size: 22),
+            leading: Icon(icon, color: FitCoachColors.accent, size: 22),
             title: Text(
               title,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),

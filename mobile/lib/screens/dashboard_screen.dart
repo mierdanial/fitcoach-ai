@@ -21,10 +21,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool generating = false;
   TrainingPeriod period = TrainingPeriod.week;
   static const _categoryColors = [
-    FitCoachColors.purple,
-    FitCoachColors.blue,
-    FitCoachColors.cyan,
-    FitCoachColors.danger,
+    FitCoachColors.primary,
+    FitCoachColors.sage,
+    FitCoachColors.sand,
+    FitCoachColors.textSecondary,
   ];
   @override
   Widget build(BuildContext context) {
@@ -56,8 +56,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             selected: {period},
             onSelectionChanged: (value) => setState(() => period = value.first),
             style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: FitCoachColors.blue,
-              selectedForegroundColor: Colors.white,
+              selectedBackgroundColor: FitCoachColors.primary,
+              selectedForegroundColor: FitCoachColors.onPrimary,
               backgroundColor: FitCoachColors.surface,
             ),
           ),
@@ -215,13 +215,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             for (var i = 0; i < chronological.length; i++)
                               FlSpot(i.toDouble(), chronological[i].volume),
                           ],
-                          color: FitCoachColors.cyan,
+                          color: FitCoachColors.peach,
                           barWidth: 3,
                           isCurved: false,
                           dotData: FlDotData(show: chronological.length < 10),
                           belowBarData: BarAreaData(
                             show: true,
-                            color: FitCoachColors.blue.withValues(alpha: 0.14),
+                            color:
+                                FitCoachColors.primary.withValues(alpha: 0.14),
                           ),
                         ),
                       ],
@@ -261,7 +262,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       const SizedBox(width: 8),
                       Text(
                         '${record.value.toStringAsFixed(1)} kg',
-                        style: const TextStyle(color: FitCoachColors.cyan),
+                        style: const TextStyle(color: FitCoachColors.peach),
                       ),
                     ],
                   ),

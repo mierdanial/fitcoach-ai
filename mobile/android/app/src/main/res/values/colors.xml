@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fitcoach_navy">#070F2B</color>
+    <color name="fitcoach_background">#141312</color>
     <color name="fitcoach_logo_orange">#FF5A36</color>
 </resources>
