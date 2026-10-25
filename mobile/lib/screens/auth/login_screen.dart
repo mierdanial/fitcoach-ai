@@ -220,7 +220,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextSpan(text: 'FitCoach '),
                   TextSpan(
                     text: 'AI',
-                    style: TextStyle(color: FitCoachColors.purple),
+                    style: TextStyle(color: FitCoachColors.accent),
                   ),
                 ],
               ),

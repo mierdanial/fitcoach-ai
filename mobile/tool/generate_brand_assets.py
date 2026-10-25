@@ -112,7 +112,7 @@ def main():
 
     launch = ('<?xml version="1.0" encoding="utf-8"?>\n'
               '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
-              '    <item android:drawable="@color/fitcoach_navy" />\n'
+              '    <item android:drawable="@color/fitcoach_background" />\n'
               '    <item android:width="120dp" android:height="120dp"\n'
               '        android:gravity="center" android:drawable="@drawable/fitcoach_logo" />\n'
               '</layer-list>\n')

@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowSplashScreenBackground">@color/fitcoach_navy</item>
+        <item name="android:windowSplashScreenBackground">@color/fitcoach_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/fitcoach_splash_logo</item>
         <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/fitcoach_background</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

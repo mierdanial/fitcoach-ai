@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../screens/app_shell.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/verify_email_screen.dart';
+import '../screens/startup_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({
@@ -15,24 +16,16 @@ class AuthGate extends StatelessWidget {
     BuildContext context,
   ) {
     return StreamBuilder<User?>(
-      stream:
-          FirebaseAuth.instance.userChanges(),
+      stream: FirebaseAuth.instance.userChanges(),
       builder: (
         context,
         snapshot,
       ) {
-        if (snapshot.connectionState ==
-            ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(
-              child:
-                  CircularProgressIndicator(),
-            ),
-          );
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const StartupScreen(status: 'Restoring your session…');
         }
 
-        final user =
-            snapshot.data;
+        final user = snapshot.data;
 
         // ------------------------------------------
         // NOT LOGGED IN

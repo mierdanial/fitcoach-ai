@@ -147,12 +147,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             gradient: isUser
-                                ? const LinearGradient(
-                                    colors: [
-                                      Color(0xFF354EA4),
-                                      Color(0xFF5D3C9B),
-                                    ],
-                                  )
+                                ? FitCoachColors.messageGradient
                                 : FitCoachColors.cardGradient,
                             border: Border.all(color: FitCoachColors.border),
                             borderRadius: BorderRadius.only(
@@ -173,7 +168,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                                     const Text(
                                       'FITCOACH AI',
                                       style: TextStyle(
-                                        color: FitCoachColors.purple,
+                                        color: FitCoachColors.accent,
                                         fontSize: 10,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: 1.2,
@@ -227,7 +222,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                                   Text(
                                     'Relevance: ${source.score.toStringAsFixed(2)}',
                                     style: const TextStyle(
-                                      color: FitCoachColors.cyan,
+                                      color: FitCoachColors.peach,
                                     ),
                                   ),
                                 ],
