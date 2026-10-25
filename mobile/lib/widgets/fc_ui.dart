@@ -168,23 +168,12 @@ class FcBrandMark extends StatelessWidget {
   const FcBrandMark({super.key, this.size = 88});
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: Container(
+        child: Image.asset(
+          'assets/branding/coach_ring.png',
           width: size,
           height: size,
-          decoration: BoxDecoration(
-            gradient: FitCoachColors.primaryGradient,
-            borderRadius: BorderRadius.circular(size * 0.3),
-            border:
-                Border.all(color: FitCoachColors.cyan.withValues(alpha: 0.7)),
-            boxShadow: [
-              BoxShadow(
-                color: FitCoachColors.blue.withValues(alpha: 0.35),
-                blurRadius: size * 0.5,
-              ),
-            ],
-          ),
-          child:
-              Icon(Icons.bolt_rounded, color: Colors.white, size: size * 0.8),
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
         ),
       );
 }

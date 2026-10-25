@@ -29,6 +29,14 @@ flutter build apk --debug
 
 See [UI previews and validation](docs/UI_REDESIGN.md).
 
+## Coach Ring logo
+
+The selected orange Coach Ring mark appears in the welcome, sign-in, registration, app header, account menu and AI Coach welcome view. Android uses the same artwork for its launcher and startup screen, with adaptive icons and an Android 13 themed-icon variant. The rest of the app retains its navy, blue and purple theme.
+
+After pulling the update, stop the app completely and run the Windows launcher again. A full build and relaunch is needed to update native icons; hot reload alone does not refresh them. Existing accounts and local workout data are retained. If the launcher keeps showing an old cached icon, restart the device before considering any reinstall.
+
+Editable artwork and regeneration instructions are in [assets/branding/README.md](assets/branding/README.md).
+
 ## Log exercises from your plan
 
 1. Open **Workouts** and select the training day.
