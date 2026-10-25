@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="528" android:viewportHeight="528">
+<group android:pivotX="264" android:pivotY="264" android:scaleX="0.75" android:scaleY="0.75">
+<group>
+<clip-path android:pathData="M 0 0 H 528 V 528 H 0 Z M 407.118 179.152 A 42 42 0 1 0 323.118 179.152 A 42 42 0 1 0 407.118 179.152 Z" android:fillType="evenOdd" />
+<path android:pathData="M 155.8719 188.2879 A 132 132 0 1 0 345.2673 159.9826" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="58" android:strokeLineCap="round" />
+</group>
+<path android:pathData="M 264 222 C 264 253 253 264 222 264 C 253 264 264 275 264 306 C 264 275 275 264 306 264 C 275 264 264 253 264 222 Z" android:fillColor="#FFFFFF" />
+<path android:pathData="M 399.118 179.152 A 34 34 0 1 0 331.118 179.152 A 34 34 0 1 0 399.118 179.152 Z" android:fillColor="#FFFFFF" />
+</group>
+</vector>

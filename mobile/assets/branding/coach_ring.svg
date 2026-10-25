@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 528 528" role="img" aria-labelledby="title desc">
+  <title id="title">FitCoach AI — Coach Ring</title>
+  <desc id="desc">The selected Coach Ring logo: an open white progress ring, a white central sparkle, and a near-black coach dot. Orange background. Editable vector recreation of the supplied design.</desc>
+  <rect id="Orange-Background" width="528" height="528" rx="120" fill="#FF5A36"/>
+  <g id="Coach-Ring-Symbol">
+    <path id="Progress-Ring" d="M 155.8719 188.2879 A 132 132 0 1 0 345.2673 159.9826" fill="none" stroke="#FFFFFF" stroke-width="58" stroke-linecap="round"/>
+    <path id="Centre-Sparkle" d="M 264 222 C 264 253 253 264 222 264 C 253 264 264 275 264 306 C 264 275 275 264 306 264 C 275 264 264 253 264 222 Z" fill="#FFFFFF"/>
+    <circle id="Coach-Dot" cx="365.1179" cy="179.1520" r="34" fill="#0F100D"/>
+  </g>
+</svg>
