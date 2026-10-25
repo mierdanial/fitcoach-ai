@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/utils/planned_workout.dart';
 import '../state/fitcoach_controller.dart';
 import '../state/navigation_controller.dart';
 import '../widgets/fc_card.dart';
 import '../widgets/fc_ui.dart';
+import '../widgets/plan_exercise_log_sheet.dart';
 
 class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key});
@@ -13,14 +15,29 @@ class PlanScreen extends ConsumerStatefulWidget {
   ConsumerState<PlanScreen> createState() => _PlanScreenState();
 }
 
-class _PlanScreenState extends ConsumerState<PlanScreen> {
+class _PlanScreenState extends ConsumerState<PlanScreen>
+    with WidgetsBindingObserver {
   bool generating = false;
+  bool loggingExercise = false;
   String? generationError;
   int selectedDay = 0;
   final _scrollController = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Refresh "today" after returning to a previously open plan on another day.
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scrollController.dispose();
     super.dispose();
   }
@@ -53,6 +70,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final days = plan?.weeklyWorkoutPlan ?? [];
     final dayIndex = days.isEmpty ? 0 : selectedDay.clamp(0, days.length - 1);
     final day = days.isEmpty ? null : days[dayIndex];
+    final planned = [
+      if (day != null)
+        for (var i = 0; i < day.exercises.length; i++)
+          PlannedWorkout(day: day, dayIndex: dayIndex, exerciseIndex: i),
+    ];
+    final today = DateTime.now();
+    final logged =
+        planned.map((item) => item.isLoggedOn(state.workouts, today)).toList();
+    final completed = logged.where((value) => value).length;
+    final nextExercise = logged.indexOf(false);
     return ListView(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
@@ -150,18 +177,46 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 ),
               ],
               const SizedBox(height: 20),
+              if (planned.isNotEmpty) ...[
+                Text('$completed of ${planned.length} exercises logged today'),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(
+                  value: completed / planned.length,
+                  color: FitCoachColors.success,
+                  backgroundColor: FitCoachColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                  semanticsLabel:
+                      '$completed of ${planned.length} exercises logged today',
+                ),
+                const SizedBox(height: 16),
+              ],
               FcPrimaryButton(
                 label: plan == null
                     ? (generating ? 'Building your plan…' : 'Generate my plan')
-                    : 'Log this workout',
+                    : (nextExercise >= 0
+                        ? 'Log next exercise'
+                        : 'Open workout log'),
                 loading: plan == null && generating,
                 icon: plan == null
                     ? Icons.auto_awesome
                     : Icons.play_arrow_rounded,
-                onPressed: plan == null
-                    ? _generate
-                    : () => ref.read(navigationProvider.notifier).goTo(3),
+                onPressed: loggingExercise || generating
+                    ? null
+                    : plan == null
+                        ? _generate
+                        : nextExercise >= 0
+                            ? () => _logExercise(planned[nextExercise])
+                            : () =>
+                                ref.read(navigationProvider.notifier).goTo(3),
               ),
+              if (planned.isNotEmpty && nextExercise >= 0)
+                Center(
+                  child: TextButton(
+                    onPressed: () =>
+                        ref.read(navigationProvider.notifier).goTo(3),
+                    child: const Text('Open workout log'),
+                  ),
+                ),
             ],
           ),
         ),
@@ -175,50 +230,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             const FcCard(
               child: Text('Recovery day. Follow your recovery protocol below.'),
             ),
-          for (var i = 0; i < day.exercises.length; i++)
+          for (var i = 0; i < planned.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: FcCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 4,
-                ),
-                child: ExpansionTile(
-                  key: ValueKey('$dayIndex-$i-${day.exercises[i].exercise}'),
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: const EdgeInsets.only(bottom: 16),
-                  leading: const FcIconTile(Icons.fitness_center, size: 42),
-                  title: Text(
-                    day.exercises[i].exercise,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  subtitle: Text(
-                    '${day.exercises[i].sets} sets × ${day.exercises[i].reps}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Rest: ${day.exercises[i].rest}',
-                            style: const TextStyle(color: FitCoachColors.cyan),
-                          ),
-                          if (day.exercises[i].coachingCue.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Text(day.exercises[i].coachingCue),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              child: _exerciseCard(planned[i], logged[i]),
             ),
         ],
         if (plan != null) ...[
@@ -287,7 +302,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         if (plan != null) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: generating ? null : _generate,
+            onPressed: generating || loggingExercise ? null : _generate,
             icon: generating
                 ? const SizedBox(
                     width: 18,
@@ -302,6 +317,112 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         ],
       ],
     );
+  }
+
+  Widget _exerciseCard(PlannedWorkout planned, bool logged) {
+    final exercise = planned.exercise;
+    return FcCard(
+      key: ValueKey(
+          'plan-exercise-${planned.dayIndex}-${planned.exerciseIndex}'),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExpansionTile(
+            key: ValueKey(planned.key),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 16),
+            leading: FcIconTile(
+                logged ? Icons.check_rounded : Icons.fitness_center,
+                size: 42),
+            title: Text(exercise.exercise,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+            subtitle: Text('${exercise.sets} sets × ${exercise.reps}',
+                style: Theme.of(context).textTheme.bodySmall),
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Rest: ${exercise.rest}',
+                        style: const TextStyle(color: FitCoachColors.cyan)),
+                    if (exercise.coachingCue.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(exercise.coachingCue),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (logged)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.check_circle,
+                      color: FitCoachColors.success, size: 20),
+                  SizedBox(width: 8),
+                  Text('Logged today',
+                      style: TextStyle(
+                          color: FitCoachColors.success,
+                          fontWeight: FontWeight.w600)),
+                ],
+              ),
+            )
+          else
+            OutlinedButton.icon(
+              key: ValueKey(
+                  'log-plan-exercise-${planned.dayIndex}-${planned.exerciseIndex}'),
+              onPressed: loggingExercise || generating
+                  ? null
+                  : () => _logExercise(planned),
+              icon: const Icon(Icons.add_task_rounded, size: 18),
+              label: const Text('Log exercise'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _logExercise(PlannedWorkout planned) async {
+    if (loggingExercise || generating) return;
+    final current = ref.read(fitCoachProvider).requireValue;
+    if (planned.isLoggedOn(current.workouts, DateTime.now())) return;
+    setState(() => loggingExercise = true);
+    try {
+      final saved = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        isDismissible: false,
+        enableDrag: false,
+        backgroundColor: FitCoachColors.surface,
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        builder: (_) => PlanExerciseLogSheet(
+          planned: planned,
+          onSave: (workout) async {
+            final latest = ref.read(fitCoachProvider).requireValue;
+            if (!identical(latest.plan, current.plan)) {
+              throw StateError('The active plan changed.');
+            }
+            if (planned.isLoggedOn(latest.workouts, workout.date)) return;
+            await ref.read(fitCoachProvider.notifier).addWorkout(workout);
+          },
+        ),
+      );
+      if (saved == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${planned.exercise.exercise} logged for today.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => loggingExercise = false);
+    }
   }
 
   Widget _bullets(List<String> values) => Column(

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -8,7 +9,12 @@ import '../models/user_profile.dart';
 import '../models/workout_entry.dart';
 
 class LocalDatabase {
-  LocalDatabase._();
+  LocalDatabase._() : _pathOverride = null;
+
+  @visibleForTesting
+  LocalDatabase.atPath(String path) : _pathOverride = path;
+
+  final String? _pathOverride;
 
   static final LocalDatabase instance =
       LocalDatabase._();
@@ -33,17 +39,11 @@ class LocalDatabase {
   // ==================================================
 
   Future<Database> _open() async {
-    final root =
-        await getDatabasesPath();
-
-    final path = join(
-      root,
-      'fitcoach.db',
-    );
+    final path = _pathOverride ?? join(await getDatabasesPath(), 'fitcoach.db');
 
     return openDatabase(
       path,
-      version: 2,
+      version: 3,
 
       onCreate: (
         db,
@@ -62,6 +62,11 @@ class LocalDatabase {
         if (oldVersion < 2) {
           await _upgradeToVersion2(
             db,
+          );
+        }
+        if (oldVersion < 3) {
+          await db.execute(
+            "ALTER TABLE workout_logs ADD COLUMN plan_exercise_key TEXT NOT NULL DEFAULT ''",
           );
         }
       },
@@ -110,7 +115,8 @@ class LocalDatabase {
         duration INTEGER NOT NULL DEFAULT 0,
         distance REAL NOT NULL DEFAULT 0,
 
-        notes TEXT NOT NULL DEFAULT ''
+        notes TEXT NOT NULL DEFAULT '',
+        plan_exercise_key TEXT NOT NULL DEFAULT ''
       )
       ''',
     );
@@ -574,7 +580,7 @@ class LocalDatabase {
 
     final values =
         Map<String, dynamic>.from(
-      workout.toJson(),
+      workout.toStorageJson(),
     );
 
     // SQLite creates its own local ID.
@@ -584,6 +590,21 @@ class LocalDatabase {
 
     values[
         'user_id'] = userId;
+
+    if (workout.planExerciseKey.isNotEmpty) {
+      // A retry after a successful local write must not log the exercise twice.
+      return db.transaction((txn) async {
+        final existing = await txn.query(
+          'workout_logs',
+          columns: ['id'],
+          where: 'user_id = ? AND date = ? AND plan_exercise_key = ?',
+          whereArgs: [userId, values['date'], workout.planExerciseKey],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) return existing.first['id'] as int;
+        return txn.insert('workout_logs', values);
+      });
+    }
 
     return db.insert(
       'workout_logs',
@@ -677,7 +698,7 @@ class LocalDatabase {
         for (final workout in workouts) {
           final values =
               Map<String, dynamic>.from(
-            workout.toJson(),
+            workout.toStorageJson(),
           );
 
           // Firestore may contain an ID from another

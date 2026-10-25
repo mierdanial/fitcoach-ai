@@ -73,8 +73,8 @@ void main() {
     await tester.tap(find.text('Squat'));
     await tester.pumpAndSettle();
     expect(find.text('Move through a comfortable range.'), findsOneWidget);
-    await tester.ensureVisible(find.text('Log this workout'));
-    await tester.tap(find.text('Log this workout'));
+    await tester.ensureVisible(find.text('Open workout log'));
+    await tester.tap(find.text('Open workout log'));
     expect(container.read(navigationProvider), 3);
   });
   testWidgets(
