@@ -1,6 +1,6 @@
 # Run FitCoach AI on Windows
 
-Run FastAPI and the Android application in two separate PowerShell terminals. The navy, blue and purple UI uses the existing Firebase Authentication, Firestore, SQLite, training plans, workout logging and AI Coach integrations.
+The navy, blue and purple UI uses the existing Firebase Authentication, Firestore, SQLite, training plans, workout logging and AI Coach integrations. Once the backend environment and credentials below are set up, `run_android.ps1` starts or reuses the backend and connects your Android device automatically.
 
 ## 1. Download the finished code
 
@@ -45,7 +45,25 @@ Open [the health endpoint](http://127.0.0.1:8000/api/v1/health). Expect `status:
 
 ## 4. Start the Android app — terminal 2
 
-Start an Android emulator in Android Studio, then run:
+Start an Android emulator in Android Studio, **or connect a physical phone by USB**, unlock it and accept the USB debugging prompt. Stop any previous `flutter run` session, then run from the repository root:
+
+```powershell
+cd C:\Users\USER\Desktop\Fitcoach-AI
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_android.ps1
+```
+
+The execution-policy option applies only to this PowerShell process. The launcher:
+
+- Selects the single connected Android device. If several are connected, it prints their IDs; rerun with `-DeviceId YOUR_DEVICE_ID`.
+- Checks `http://127.0.0.1:8000/api/v1/health` on the PC. If needed, it starts the existing backend virtual environment and waits for Firebase and the RAG model to load.
+- Stops with a useful error if backend startup fails or the OpenRouter key is missing. Startup logs are saved to `backend/startup.stdout.log` and `backend/startup.stderr.log`; these are ignored by Git.
+- Runs `adb reverse tcp:8000 tcp:8000` on the selected device and launches Flutter with `API_BASE_URL=http://127.0.0.1:8000`. This works for both the emulator and a USB phone without a LAN address or firewall change.
+
+Keep the backend running and the USB phone connected. Rerun the launcher after restarting/reconnecting the device; the ADB mapping is temporary. An already healthy backend is reused. Stop a backend started by the launcher with Ctrl+C in its separate window when you finish development. Use `-Port 8001` if you intentionally run this project on another port. The launcher checks that a key is present; an actual AI request is still needed to verify key validity, credit and model access.
+
+### Manual emulator setup
+
+If you prefer managing both processes yourself, keep the backend from section 3 running and use:
 
 ```powershell
 cd C:\Users\USER\Desktop\Fitcoach-AI\mobile
@@ -92,6 +110,8 @@ The existing Android Firebase configuration and Google client ID are retained. I
 | Old UI | Confirm you pulled `main`, stop the app and run it again. |
 | Firebase credentials missing | Put the Admin JSON at `backend/firebase-service-account.json`, or set the hosting environment variable. |
 | Server unreachable | Keep terminal 1 running. Use `10.0.2.2` for the emulator, USB reverse with `127.0.0.1`, or the PC's LAN address for Wi-Fi. |
+| Plan generation times out at `10.0.2.2:8000` | Stop the current Flutter run, connect the Android device and run `run_android.ps1` from the repository root. It checks the backend and uses an ADB connection for both phones and emulators. |
+| Launcher reports backend startup failed | Read `backend/startup.stderr.log`. Missing dependencies, Firebase Admin credentials or RAG model downloads must be resolved before the app can reach any backend route. |
 | API returns 401 or 403 | Sign in again, verify the email and check that mobile and backend use the same Firebase project. |
 | OpenRouter error | Check your local `.env` key, account credit and model. |
 | Android toolchain/license error | Run `flutter doctor` and complete the Android setup it reports. |
@@ -115,3 +135,9 @@ From `backend`, run the Firebase startup tests:
 ```
 
 See [UI_REDESIGN.md](mobile/docs/UI_REDESIGN.md) for previews and the exact validation scope.
+
+Launcher checks (mocked process/device boundaries; no physical Android device required), from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_android_tests.ps1
+```

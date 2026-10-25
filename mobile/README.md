@@ -4,7 +4,15 @@ Flutter Android application with a navy, blue and purple interface for authentic
 
 Use the [Windows run guide](../RUN_WINDOWS.md) for backend setup, emulator and phone instructions. Existing Firebase configuration and vendored Firebase packages are retained.
 
-With the backend running and an Android emulator open:
+After setting up the backend environment and credentials, start an emulator or connect a USB phone and run from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_android.ps1
+```
+
+The launcher starts or reuses the backend, checks health and maps the Android connection automatically. See the run guide for startup logs and multiple-device selection.
+
+For manual emulator setup, with the backend running, run from `mobile`:
 
 ```powershell
 flutter pub get

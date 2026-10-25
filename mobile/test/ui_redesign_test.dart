@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fitcoach_ai/core/network/api_client.dart';
 import 'package:fitcoach_ai/screens/app_shell.dart';
 import 'package:fitcoach_ai/screens/home_screen.dart';
 import 'package:fitcoach_ai/screens/plan_screen.dart';
@@ -15,6 +16,29 @@ import 'support/fixtures.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(initialiseTestFirebase);
+  testWidgets('failed regeneration keeps the saved plan and supports retry',
+      (tester) async {
+    final container = await pumpScreen(tester, const PlanScreen());
+    final controller =
+        container.read(fitCoachProvider.notifier) as TestCoachController;
+    controller.generationFailure = ApiException('Cannot reach the AI server.');
+    await tester.scrollUntilVisible(
+      find.text('Regenerate plan'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Regenerate plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not create your plan'), findsOneWidget);
+    expect(find.text('Cannot reach the AI server.'), findsOneWidget);
+    expect(container.read(fitCoachProvider).requireValue.plan, same(plan));
+    controller.generationFailure = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not create your plan'), findsNothing);
+    expect(controller.generated, 2);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('home CTA and bottom navigation share the same navigation state',
       (tester) async {
     final container = await pumpScreen(tester, const AppShell(), shell: true);
