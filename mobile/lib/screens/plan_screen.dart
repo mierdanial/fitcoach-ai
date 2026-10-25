@@ -15,7 +15,16 @@ class PlanScreen extends ConsumerStatefulWidget {
 
 class _PlanScreenState extends ConsumerState<PlanScreen> {
   bool generating = false;
+  String? generationError;
   int selectedDay = 0;
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(fitCoachProvider).requireValue;
@@ -45,8 +54,31 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final dayIndex = days.isEmpty ? 0 : selectedDay.clamp(0, days.length - 1);
     final day = days.isEmpty ? null : days[dayIndex];
     return ListView(
+      controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
+        if (generationError != null) ...[
+          FcCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Could not create your plan',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Text(generationError!),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: generating ? null : _generate,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Try again'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         if (days.isNotEmpty) ...[
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -303,13 +335,26 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         ),
       );
   Future<void> _generate() async {
-    setState(() => generating = true);
+    if (generating) return;
+    setState(() {
+      generating = true;
+      generationError = null;
+    });
     try {
       await ref.read(fitCoachProvider.notifier).generatePlan();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$error')));
+        setState(() => generationError = '$error');
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        }
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not create your plan. See the details above.'),
+        ));
       }
     } finally {
       if (mounted) setState(() => generating = false);

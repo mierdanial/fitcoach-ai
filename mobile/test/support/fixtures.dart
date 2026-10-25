@@ -112,6 +112,7 @@ class TestCoachController extends FitCoachController {
   final FitCoachState initial;
   TestCoachController(this.initial);
   int generated = 0;
+  Exception? generationFailure;
   int adaptive = 0;
   final added = <WorkoutEntry>[];
   final sent = <String>[];
@@ -120,6 +121,7 @@ class TestCoachController extends FitCoachController {
   @override
   Future<void> generatePlan() async {
     generated++;
+    if (generationFailure != null) throw generationFailure!;
     state = AsyncData(state.requireValue.copyWith(plan: plan));
   }
 
