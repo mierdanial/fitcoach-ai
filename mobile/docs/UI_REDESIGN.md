@@ -52,11 +52,15 @@ Rendered from actual Flutter widgets at 390 × 844 using synthetic test data. Th
 
 ![Coach Ring loading and fade into Home](ui/startup.gif)
 
-Android displays the native Coach Ring on charcoal while the Flutter engine starts. Flutter animates the ring and coach dot around the gently pulsing sparkle. The 1.2-second introduction runs alongside Firebase initialization.
+Widget-rendered preview with sample data and simulated initialization. Device startup times vary.
+
+Android displays the native Coach Ring on charcoal while the Flutter engine starts. Flutter animates the ring and coach dot around the gently pulsing sparkle. There is no artificial minimum logo duration: the transition starts as soon as initialization and the destination are ready.
 
 One startup cover stays visible while the authentication gate chooses welcome, email verification or the signed-in app and training data loads. `StartupReady` reports the destination's first rendered frame, including recoverable error views. A 500 ms eased fade then removes the cover over the already-built screen. Input and destination semantics become available when the fade finishes. Later training-data loads also fade into their destination.
 
-Firebase consumers remain gated until initialization succeeds. Initialization failures offer retry. Reduced motion keeps the logo still and skips the intro delay and fade; backgrounding pauses the logo animation. Startup does not replay when switching tabs.
+Training startup loads profile, plan, workouts and chat concurrently, with a three-second cloud budget per record. A timeout or cloud error uses the saved SQLite value and exposes **Retry sync** in a compact notice. Empty cloud workout/chat lists still mean an intentional clear, while missing documents still upload existing local data. Write guards prevent timed-out operations or account changes from starting stale data writes; accepted SQLite changes finish before the app receives its state. Account metadata sync runs separately and does not hold the screen open. The cloud budget is not a total launch-time guarantee: engine startup, Firebase/auth restoration and local storage still take time.
+
+Firebase consumers remain gated until initialization succeeds. Initialization failures offer retry. Reduced motion keeps the logo still and skips the fade; backgrounding pauses the logo animation. Startup does not replay when switching tabs.
 
 ## Preserved functionality
 
@@ -67,9 +71,9 @@ Authentication, Google sign-in, email verification, Firestore, SQLite, workout a
 Validated with Flutter 3.47.8 / Dart 3.13.7:
 
 - Dart analysis: no issues.
-- 65 tests passed, covering startup readiness, fade timing and input, reduced motion, lifecycle/disposal, Progress explanations and setup actions, date scope, coach-review eligibility, chart data and existing UI/API/workout regressions.
+- 74 app tests passed, covering concurrent startup reads, timeout fallback, late-response write guards, intentional cloud clears, sync retry transitions, startup readiness, immediate fade timing and input, reduced motion, lifecycle/disposal, Progress explanations and setup actions, date scope, coach-review eligibility, chart data and existing UI/API/workout regressions.
 - Debug Dart bundle compiled successfully.
-- Android resources compiled and linked with AAPT2 / API 36.
+- Android resources are unchanged by the startup-speed fix; the preceding UI update compiled and linked them with AAPT2 / API 36.
 - Main screens and loading-to-Home transition checked from Flutter renders. Small-screen tests cover 320-pixel widths, larger text, the help sheet and startup errors.
 
 A full APK build and physical-device run were not performed for this update. Live Firebase sign-in and backend/RAG calls require a configured device and credentials.

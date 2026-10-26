@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/network/api_client.dart';
 import '../data/firestore_service.dart';
 import '../data/local_database.dart';
+import '../data/training_startup_loader.dart';
 
 import '../models/rag_source.dart';
 import '../models/training_plan.dart';
@@ -27,6 +28,7 @@ class FitCoachState {
 
   final List<RagSource> planSources;
   final List<RagSource> coachSources;
+  final bool cloudSyncIncomplete;
 
   const FitCoachState({
     this.profile,
@@ -36,6 +38,7 @@ class FitCoachState {
     this.adaptiveReport,
     this.planSources = const [],
     this.coachSources = const [],
+    this.cloudSyncIncomplete = false,
   });
 
   bool get hasProfile =>
@@ -57,6 +60,7 @@ class FitCoachState {
         adaptiveReport,
     List<RagSource>? planSources,
     List<RagSource>? coachSources,
+    bool? cloudSyncIncomplete,
   }) {
     return FitCoachState(
       profile:
@@ -83,6 +87,7 @@ class FitCoachState {
       coachSources:
           coachSources ??
               this.coachSources,
+      cloudSyncIncomplete: cloudSyncIncomplete ?? this.cloudSyncIncomplete,
     );
   }
 }
@@ -130,277 +135,23 @@ class FitCoachController
         userId;
   }
 
-  // ==================================================
-  // PROFILE SYNC
-  // ==================================================
-
-  Future<UserProfile?>
-      _loadSyncedProfile(
-    String userId,
-  ) async {
-    final localProfile =
-        await _database.loadProfile(
-      userId,
-    );
-
-    if (!_isStillCurrentUser(
-      userId,
-    )) {
-      return localProfile;
-    }
-
-    try {
-      await _firestore
-          .ensureUserDocument();
-
-      final cloudProfile =
-          await _firestore
-              .loadProfile();
-
-      if (cloudProfile != null) {
-        await _database.saveProfile(
-          userId:
-              userId,
-          profile:
-              cloudProfile,
-        );
-
-        return cloudProfile;
-      }
-
-      if (localProfile != null) {
-        await _firestore.saveProfile(
-          localProfile,
-        );
-
-        return localProfile;
-      }
-    } catch (error) {
-      debugPrint(
-        'Profile cloud sync failed: $error',
-      );
-    }
-
-    return localProfile;
-  }
-
-  // ==================================================
-  // TRAINING PLAN SYNC
-  // ==================================================
-
-  Future<TrainingPlan?>
-      _loadSyncedPlan(
-    String userId,
-  ) async {
-    final localPlan =
-        await _database.loadPlan(
-      userId,
-    );
-
-    if (!_isStillCurrentUser(
-      userId,
-    )) {
-      return localPlan;
-    }
-
-    try {
-      final cloudPlan =
-          await _firestore
-              .loadPlan();
-
-      if (cloudPlan != null) {
-        await _database.savePlan(
-          userId:
-              userId,
-          plan:
-              cloudPlan,
-        );
-
-        return cloudPlan;
-      }
-
-      if (localPlan != null) {
-        await _firestore.savePlan(
-          localPlan,
-        );
-
-        return localPlan;
-      }
-    } catch (error) {
-      debugPrint(
-        'Plan cloud sync failed: $error',
-      );
-    }
-
-    return localPlan;
-  }
-
-  // ==================================================
-  // WORKOUT SYNC
-  // ==================================================
-
-  Future<List<WorkoutEntry>>
-      _loadSyncedWorkouts(
-    String userId,
-  ) async {
-    final localWorkouts =
-        await _database.loadWorkouts(
-      userId,
-    );
-
-    if (!_isStillCurrentUser(
-      userId,
-    )) {
-      return localWorkouts;
-    }
-
-    try {
-      final cloudWorkouts =
-          await _firestore
-              .loadWorkouts();
-
-      // null = no cloud document
-      //
-      // [] = cloud document exists,
-      //      but workouts were intentionally cleared.
-      if (cloudWorkouts != null) {
-        await _database.replaceWorkouts(
-          userId:
-              userId,
-          workouts:
-              cloudWorkouts,
-        );
-
-        return await _database.loadWorkouts(
-          userId,
-        );
-      }
-
-      // No Firestore workout document yet.
-      // Upload existing local history.
-      if (localWorkouts.isNotEmpty) {
-        await _firestore.saveWorkouts(
-          localWorkouts,
-        );
-      }
-    } catch (error) {
-      debugPrint(
-        'Workout cloud sync failed: $error',
-      );
-    }
-
-    return localWorkouts;
-  }
-
-  // ==================================================
-  // CHAT SYNC
-  // ==================================================
-
-  Future<List<Map<String, dynamic>>>
-      _loadSyncedChatHistory(
-    String userId,
-  ) async {
-    final localMessages =
-        await _database
-            .loadChatMessages(
-      userId,
-    );
-
-    if (!_isStillCurrentUser(
-      userId,
-    )) {
-      return localMessages;
-    }
-
-    try {
-      final cloudMessages =
-          await _firestore
-              .loadChatMessages();
-
-      // --------------------------------------------
-      // CLOUD DOCUMENT EXISTS
-      //
-      // null = no cloud document
-      // []   = user intentionally cleared chat
-      // --------------------------------------------
-
-      if (cloudMessages != null) {
-        await _database
-            .replaceChatMessages(
-          userId:
-              userId,
-          messages:
-              cloudMessages,
-        );
-
-        // Reload so this phone receives
-        // fresh local SQLite IDs.
-        return await _database
-            .loadChatMessages(
-          userId,
-        );
-      }
-
-      // --------------------------------------------
-      // NO CLOUD CHAT DOCUMENT YET
-      //
-      // Upload existing local chat if available.
-      // --------------------------------------------
-
-      if (localMessages.isNotEmpty) {
-        await _firestore
-            .saveChatMessages(
-          localMessages,
-        );
-      }
-    } catch (error) {
-      debugPrint(
-        'Chat cloud sync failed: $error',
-      );
-    }
-
-    return localMessages;
-  }
-
-  // ==================================================
-  // LOAD USER STATE
-  // ==================================================
-
-  Future<FitCoachState>
-      _loadUserState(
-    String userId,
-  ) async {
-    final profile =
-        await _loadSyncedProfile(
-      userId,
-    );
-
-    final plan =
-        await _loadSyncedPlan(
-      userId,
-    );
-
-    final workouts =
-        await _loadSyncedWorkouts(
-      userId,
-    );
-
-    final chatHistory =
-        await _loadSyncedChatHistory(
-      userId,
-    );
-
+  // Independent cloud reads have a bounded wait and SQLite fallback.
+  Future<FitCoachState> _loadUserState(String userId) async {
+    final data = await TrainingStartupLoader(
+      database: _database,
+      firestore: _firestore,
+    ).load(userId, isCurrentUser: () => ref.mounted && _isStillCurrentUser(userId));
+    if (!ref.mounted || !_isStillCurrentUser(userId)) return const FitCoachState();
     return FitCoachState(
-      profile:
-          profile,
-      plan:
-          plan,
-      workouts:
-          workouts,
-      chatHistory:
-          chatHistory,
+      profile: data.profile,
+      plan: data.plan,
+      workouts: data.workouts,
+      chatHistory: data.chatHistory,
+      cloudSyncIncomplete: data.cloudSyncIncomplete,
     );
   }
+
+  Future<void> retryCloudSync() => _reloadForUser(_requireUserId());
 
   // ==================================================
   // RELOAD WHEN USER CHANGES
@@ -419,9 +170,7 @@ class FitCoachController
         userId,
       );
 
-      if (!_isStillCurrentUser(
-        userId,
-      )) {
+      if (!ref.mounted || !_isStillCurrentUser(userId)) {
         return;
       }
 
@@ -430,6 +179,7 @@ class FitCoachController
         newState,
       );
     } catch (error, stackTrace) {
+      if (!ref.mounted || !_isStillCurrentUser(userId)) return;
       state =
           AsyncError<FitCoachState>(
         error,
