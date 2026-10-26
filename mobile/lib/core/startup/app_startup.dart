@@ -30,15 +30,14 @@ class _AppStartupState extends State<AppStartup>
   @override
   void initState() {
     super.initState();
-    _transition =
-        AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 500),
-        )..addStatusListener((status) {
-          if (status == AnimationStatus.completed && mounted) {
-            setState(() => _finished = true);
-          }
-        });
+    _transition = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _finished = true);
+        }
+      });
     _coverOpacity = ReverseAnimation(
       _transition.drive(CurveTween(curve: Curves.easeInOutCubic)),
     );
@@ -95,34 +94,34 @@ class _AppStartupState extends State<AppStartup>
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: FitCoachColors.background,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        if (_initialized)
-          NotificationListener<StartupReadyNotification>(
-            onNotification: _onDestinationReady,
-            child: IgnorePointer(
-              key: const ValueKey('startup-destination'),
-              ignoring: !_finished,
-              child: ExcludeSemantics(
-                excluding: !_finished,
-                child: TickerMode(enabled: _finished, child: widget.child),
+        color: FitCoachColors.background,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_initialized)
+              NotificationListener<StartupReadyNotification>(
+                onNotification: _onDestinationReady,
+                child: IgnorePointer(
+                  key: const ValueKey('startup-destination'),
+                  ignoring: !_finished,
+                  child: ExcludeSemantics(
+                    excluding: !_finished,
+                    child: TickerMode(enabled: _finished, child: widget.child),
+                  ),
+                ),
               ),
-            ),
-          ),
-        if (!_finished)
-          FadeTransition(
-            key: const ValueKey('startup-cover'),
-            opacity: _coverOpacity,
-            child: StartupScreen(
-              status: _failed
-                  ? 'FitCoach couldn’t start. Please try again.'
-                  : 'Getting your coach ready…',
-              onRetry: _failed ? _retry : null,
-            ),
-          ),
-      ],
-    ),
-  );
+            if (!_finished)
+              FadeTransition(
+                key: const ValueKey('startup-cover'),
+                opacity: _coverOpacity,
+                child: StartupScreen(
+                  status: _failed
+                      ? 'FitCoach couldn’t start. Please try again.'
+                      : 'Getting your coach ready…',
+                  onRetry: _failed ? _retry : null,
+                ),
+              ),
+          ],
+        ),
+      );
 }

@@ -13,17 +13,18 @@ Widget startup({
   Widget child = const Scaffold(body: Text('App ready')),
   bool reduceMotion = false,
   bool reportReady = true,
-}) => MaterialApp(
-  theme: FitCoachTheme.dark,
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
-    child: child!,
-  ),
-  home: AppStartup(
-    initialize: initialize,
-    child: reportReady ? StartupReady(child: child) : child,
-  ),
-);
+}) =>
+    MaterialApp(
+      theme: FitCoachTheme.dark,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+        child: child!,
+      ),
+      home: AppStartup(
+        initialize: initialize,
+        child: reportReady ? StartupReady(child: child) : child,
+      ),
+    );
 
 void main() {
   testWidgets(
@@ -112,10 +113,10 @@ void main() {
           future: destination.future,
           builder: (context, snapshot) =>
               snapshot.connectionState == ConnectionState.done
-              ? const StartupReady(
-                  child: Scaffold(body: Text('Training ready')),
-                )
-              : const Scaffold(body: Text('Loading training data')),
+                  ? const StartupReady(
+                      child: Scaffold(body: Text('Training ready')),
+                    )
+                  : const Scaffold(body: Text('Loading training data')),
         ),
       ),
     );
@@ -288,8 +289,8 @@ void main() {
       MaterialApp(
         theme: FitCoachTheme.dark,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(2)),
+          data:
+              MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
           child: child!,
         ),
         home: StartupScreen(

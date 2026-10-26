@@ -54,8 +54,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final reason = index == 2 && !state.hasProfile
         ? 'Complete your profile to build a training plan.'
         : index == 5 && !state.hasPlan
-        ? 'Generate your training plan to start coaching.'
-        : null;
+            ? 'Generate your training plan to start coaching.'
+            : null;
     if (reason != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(reason)));
@@ -132,10 +132,10 @@ class _AppShellState extends ConsumerState<AppShell> {
         final current = requested < 0 || requested >= _screens.length
             ? 0
             : requested == 2 && !state.hasProfile
-            ? 1
-            : requested == 5 && !state.hasPlan
-            ? (state.hasProfile ? 2 : 1)
-            : requested;
+                ? 1
+                : requested == 5 && !state.hasPlan
+                    ? (state.hasProfile ? 2 : 1)
+                    : requested;
         _visited.add(current);
         final user = _authService.currentUser;
         return StartupReady(
@@ -303,8 +303,16 @@ class _AppShellState extends ConsumerState<AppShell> {
       },
     );
     return AnimatedSwitcher(
-      duration:
-          MediaQuery.disableAnimationsOf(context) ||
+      // Data consumers require AsyncData. Drop outgoing data views as soon as
+      // a reload/error removes that value; fading loading views out is safe.
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.center,
+        children: [
+          if (asyncState.hasValue) ...previous,
+          if (current != null) current,
+        ],
+      ),
+      duration: MediaQuery.disableAnimationsOf(context) ||
               !TickerMode.valuesOf(context).enabled
           ? Duration.zero
           : const Duration(milliseconds: 500),

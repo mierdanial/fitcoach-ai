@@ -104,8 +104,7 @@ class TrainingStartupLoader {
       plan: results.$2.value,
       workouts: results.$3.value,
       chatHistory: results.$4.value,
-      cloudSyncIncomplete:
-          !results.$1.synced ||
+      cloudSyncIncomplete: !results.$1.synced ||
           !results.$2.synced ||
           !results.$3.synced ||
           !results.$4.synced,

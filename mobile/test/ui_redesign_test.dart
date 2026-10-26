@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fitcoach_ai/core/network/api_client.dart';
@@ -17,24 +19,27 @@ import 'support/fixtures.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(initialiseTestFirebase);
-  testWidgets('slow-sync notice explains saved data and lets the user retry', (
-    tester,
-  ) async {
-    final container = await pumpScreen(
-      tester,
-      const AppShell(),
-      state: populatedState().copyWith(cloudSyncIncomplete: true),
-      size: const Size(320, 640),
-      textScale: 1.3,
-      shell: true,
-    );
+  testWidgets('slow-sync notice supports a real loading transition on retry',
+      (tester) async {
+    final container = await pumpScreen(tester, const AppShell(),
+        state: populatedState().copyWith(cloudSyncIncomplete: true),
+        size: const Size(320, 640),
+        textScale: 1.3,
+        shell: true);
     expect(find.textContaining('Showing saved data'), findsOneWidget);
     expect(find.text('Retry sync').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Retry sync'));
-    await tester.pumpAndSettle();
     final controller =
         container.read(fitCoachProvider.notifier) as TestCoachController;
+    final retry = Completer<void>();
+    controller.syncRetryGate = retry.future;
+    await tester.tap(find.text('Retry sync'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Loading your training…'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    retry.complete();
+    await tester.pumpAndSettle();
     expect(controller.syncRetries, 1);
     expect(find.text('Retry sync'), findsNothing);
     expect(tester.takeException(), isNull);

@@ -52,6 +52,8 @@ Rendered from actual Flutter widgets at 390 × 844 using synthetic test data. Th
 
 ![Coach Ring loading and fade into Home](ui/startup.gif)
 
+Widget-rendered preview with sample data and simulated initialization. Device startup times vary.
+
 Android displays the native Coach Ring on charcoal while the Flutter engine starts. Flutter animates the ring and coach dot around the gently pulsing sparkle. There is no artificial minimum logo duration: the transition starts as soon as initialization and the destination are ready.
 
 One startup cover stays visible while the authentication gate chooses welcome, email verification or the signed-in app and training data loads. `StartupReady` reports the destination's first rendered frame, including recoverable error views. A 500 ms eased fade then removes the cover over the already-built screen. Input and destination semantics become available when the fade finishes. Later training-data loads also fade into their destination.
@@ -69,9 +71,9 @@ Authentication, Google sign-in, email verification, Firestore, SQLite, workout a
 Validated with Flutter 3.47.8 / Dart 3.13.7:
 
 - Dart analysis: no issues.
-- 65 tests passed, covering startup readiness, fade timing and input, reduced motion, lifecycle/disposal, Progress explanations and setup actions, date scope, coach-review eligibility, chart data and existing UI/API/workout regressions.
+- 74 app tests passed, covering concurrent startup reads, timeout fallback, late-response write guards, intentional cloud clears, sync retry transitions, startup readiness, immediate fade timing and input, reduced motion, lifecycle/disposal, Progress explanations and setup actions, date scope, coach-review eligibility, chart data and existing UI/API/workout regressions.
 - Debug Dart bundle compiled successfully.
-- Android resources compiled and linked with AAPT2 / API 36.
+- Android resources are unchanged by the startup-speed fix; the preceding UI update compiled and linked them with AAPT2 / API 36.
 - Main screens and loading-to-Home transition checked from Flutter renders. Small-screen tests cover 320-pixel widths, larger text, the help sheet and startup errors.
 
 A full APK build and physical-device run were not performed for this update. Live Firebase sign-in and backend/RAG calls require a configured device and credentials.

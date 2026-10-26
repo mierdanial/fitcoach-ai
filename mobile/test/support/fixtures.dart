@@ -140,6 +140,7 @@ class TestCoachController extends FitCoachController {
   int workoutSaveAttempts = 0;
   int adaptive = 0;
   int syncRetries = 0;
+  Future<void>? syncRetryGate;
   final added = <WorkoutEntry>[];
   final sent = <String>[];
   @override
@@ -147,7 +148,12 @@ class TestCoachController extends FitCoachController {
   @override
   Future<void> retryCloudSync() async {
     syncRetries++;
-    state = AsyncData(state.requireValue.copyWith(cloudSyncIncomplete: false));
+    final saved = state.requireValue;
+    if (syncRetryGate != null) {
+      state = const AsyncLoading<FitCoachState>();
+      await syncRetryGate;
+    }
+    state = AsyncData(saved.copyWith(cloudSyncIncomplete: false));
   }
 
   @override

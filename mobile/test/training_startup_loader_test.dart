@@ -86,12 +86,14 @@ class ControlledCloud implements FirestoreService {
   Future<void> saveWorkouts(
     List<WorkoutEntry> value, {
     bool Function()? canWrite,
-  }) => _upload('workouts', canWrite);
+  }) =>
+      _upload('workouts', canWrite);
   @override
   Future<void> saveChatMessages(
     List<Map<String, dynamic>> value, {
     bool Function()? canWrite,
-  }) => _upload('chat', canWrite);
+  }) =>
+      _upload('chat', canWrite);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
