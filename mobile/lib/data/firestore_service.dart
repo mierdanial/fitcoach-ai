@@ -51,7 +51,8 @@ class FirestoreService {
         .doc(userId);
   }
 
-  Future<void> ensureUserDocument() async {
+  Future<void> ensureUserDocument({bool Function()? canWrite}) async {
+    if (!(canWrite?.call() ?? true)) return;
     final user =
         _requireUser();
 
@@ -62,6 +63,10 @@ class FirestoreService {
 
     final snapshot =
         await document.get();
+
+    if (_auth.currentUser?.uid != user.uid || !(canWrite?.call() ?? true)) {
+      return;
+    }
 
     if (!snapshot.exists) {
       await document.set(
@@ -116,12 +121,17 @@ class FirestoreService {
   }
 
   Future<void> saveProfile(
-    UserProfile profile,
-  ) async {
+    UserProfile profile, {
+    bool Function()? canWrite,
+  }) async {
     final user =
         _requireUser();
 
-    await ensureUserDocument();
+    if (!(canWrite?.call() ?? true)) return;
+    await ensureUserDocument(canWrite: canWrite);
+    if (_auth.currentUser?.uid != user.uid || !(canWrite?.call() ?? true)) {
+      return;
+    }
 
     await _profileDocument(
       user.uid,
@@ -216,12 +226,17 @@ class FirestoreService {
   }
 
   Future<void> savePlan(
-    TrainingPlan plan,
-  ) async {
+    TrainingPlan plan, {
+    bool Function()? canWrite,
+  }) async {
     final user =
         _requireUser();
 
-    await ensureUserDocument();
+    if (!(canWrite?.call() ?? true)) return;
+    await ensureUserDocument(canWrite: canWrite);
+    if (_auth.currentUser?.uid != user.uid || !(canWrite?.call() ?? true)) {
+      return;
+    }
 
     await _planDocument(
       user.uid,
@@ -316,12 +331,17 @@ class FirestoreService {
   }
 
   Future<void> saveWorkouts(
-    List<WorkoutEntry> workouts,
-  ) async {
+    List<WorkoutEntry> workouts, {
+    bool Function()? canWrite,
+  }) async {
     final user =
         _requireUser();
 
-    await ensureUserDocument();
+    if (!(canWrite?.call() ?? true)) return;
+    await ensureUserDocument(canWrite: canWrite);
+    if (_auth.currentUser?.uid != user.uid || !(canWrite?.call() ?? true)) {
+      return;
+    }
 
     final workoutData =
         workouts
@@ -444,12 +464,17 @@ class FirestoreService {
   // ==================================================
 
   Future<void> saveChatMessages(
-    List<Map<String, dynamic>> messages,
-  ) async {
+    List<Map<String, dynamic>> messages, {
+    bool Function()? canWrite,
+  }) async {
     final user =
         _requireUser();
 
-    await ensureUserDocument();
+    if (!(canWrite?.call() ?? true)) return;
+    await ensureUserDocument(canWrite: canWrite);
+    if (_auth.currentUser?.uid != user.uid || !(canWrite?.call() ?? true)) {
+      return;
+    }
 
     // Remove local SQLite IDs before uploading.
     final cloudMessages =
