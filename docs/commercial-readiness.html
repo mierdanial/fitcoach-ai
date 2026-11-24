@@ -1,0 +1,340 @@
+<title>FitCoach AI Commercial Readiness</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: single executive column, scorecard first, then gaps, roadmap, decision. Palette borrowed from the app's slate theme + Coach Ring orange. */
+:root{
+  --bg:#f5f7fa; --surface:#ffffff; --fg:#141a22; --muted:#5b6778; --line:#dbe1e9;
+  --accent:#e2492a; --blue:#3f6596; --ok:#2f7d5b; --warn:#a47414; --bad:#b23b48;
+  --ok-bg:#e3f1ea; --warn-bg:#f7efdc; --bad-bg:#f6e3e5; --track:#e6ebf1;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111419; --surface:#1a2029; --fg:#edf1f7; --muted:#96a3b4; --line:#2e3846;
+  --accent:#ff6a48; --blue:#8daedb; --ok:#95c6ae; --warn:#dcc28d; --bad:#e6a0a6;
+  --ok-bg:#1d2d27; --warn-bg:#302a1d; --bad-bg:#33222a; --track:#252e3a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111419; --surface:#1a2029; --fg:#edf1f7; --muted:#96a3b4; --line:#2e3846;
+  --accent:#ff6a48; --blue:#8daedb; --ok:#95c6ae; --warn:#dcc28d; --bad:#e6a0a6;
+  --ok-bg:#1d2d27; --warn-bg:#302a1d; --bad-bg:#33222a; --track:#252e3a; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.6}
+.wrap{max-width:940px;margin:0 auto;padding-block:40px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:48px}
+h1,h2,h3{font-family:var(--display);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:2.3rem;letter-spacing:-.02em}
+h2{font-size:1.45rem;margin-bottom:6px}
+h3{font-size:1.05rem}
+p{margin:0;max-width:68ch}
+.eyebrow{font:500 .72rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.lede{color:var(--muted);font-size:1.05rem}
+header{display:grid;gap:12px}
+.meta{font:500 .78rem var(--mono);color:var(--muted)}
+section{display:grid;gap:18px}
+.verdict{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:20px 22px;display:grid;gap:10px}
+.verdict strong{color:var(--fg)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi b{display:block;font:600 1.6rem var(--display);font-variant-numeric:tabular-nums}
+.kpi span{font-size:.82rem;color:var(--muted)}
+/* scorecard */
+.score{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:200px 1fr 54px;gap:14px;align-items:center}
+.row .lab{font-weight:600}
+.row .lab small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
+.bar{height:10px;background:var(--track);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px}
+.pct{font:500 .9rem var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.82rem;color:var(--muted)}
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:10px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font:500 .72rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;font:500 .72rem var(--mono);padding:2px 8px;border-radius:99px;white-space:nowrap}
+.done{background:var(--ok-bg);color:var(--ok)} .part{background:var(--warn-bg);color:var(--warn)} .none{background:var(--bad-bg);color:var(--bad)}
+/* gaps */
+.gaps{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.gap{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:grid;gap:10px;align-content:start;min-width:0}
+.gap ul{margin:0;padding-left:18px;display:grid;gap:7px;font-size:.9rem}
+.gap li b{font-weight:600}
+.sev{font:500 .7rem var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.sev.b{color:var(--bad)} .sev.h{color:var(--warn)}
+code{font:500 .82em var(--mono);background:var(--track);padding:1px 5px;border-radius:4px}
+/* roadmap */
+.phases{display:grid;gap:0;border-left:2px solid var(--line);margin-left:6px}
+.phase{position:relative;padding:0 0 26px 26px;display:grid;gap:6px}
+.phase:last-child{padding-bottom:0}
+.phase::before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--blue)}
+.phase.now::before{background:var(--accent);border-color:var(--accent)}
+.phase .when{font:500 .75rem var(--mono);color:var(--blue)}
+.phase ul{margin:0;padding-left:18px;font-size:.9rem;display:grid;gap:4px}
+.phase .exit{font-size:.85rem;color:var(--muted)}
+.paths{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.path{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:grid;gap:8px;align-content:start}
+.path.rec{border:2px solid var(--accent)}
+.path .tag{font:500 .7rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.path.rec .tag{color:var(--accent)}
+.path ul{margin:0;padding-left:18px;font-size:.9rem;display:grid;gap:4px}
+footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+@media (max-width:700px){
+  .kpis{grid-template-columns:1fr 1fr}
+  .gaps,.paths{grid-template-columns:1fr}
+  .row{grid-template-columns:1fr 48px}
+  .row .lab{grid-column:1/-1}
+  h1{font-size:1.8rem}
+}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Board briefing · Product status &amp; go-to-market</div>
+  <h1>FitCoach AI: where we are, and what it takes to sell to gyms</h1>
+  <p class="lede">An assessment of the current codebase against what a gym owner would need before signing a contract.</p>
+  <div class="meta">Assessed 25 Nov 2026 · Based on repository state at commit 5da93d5 · Version 2.0.0+1</div>
+</header>
+
+<div class="verdict">
+  <h3>Bottom line</h3>
+  <p>We have a <strong>solid, working member-facing AI coaching app</strong> on Android. It is not yet a product a gym can buy. The features gyms pay for (membership, class booking, check-in, an owner dashboard) are listed in the README but <strong>none of them exist in code yet</strong>, and several launch blockers sit outside features: no production hosting, no iOS build, a placeholder app ID, and copyrighted journal articles inside the AI knowledge base.</p>
+  <p>Overall commercial readiness: <strong>about 30%</strong>. With a focused team, a paid pilot with 2–3 gyms is realistic in <strong>roughly 10–12 weeks</strong> if we sell the AI coach as a retention add-on first, rather than building full gym management up front.</p>
+</div>
+
+<section>
+  <div class="kpis">
+    <div class="kpi"><b>~12.3k</b><span>lines of app code (9.6k Dart, 2.7k Python)</span></div>
+    <div class="kpi"><b>67</b><span>automated tests (61 mobile, 6 backend)</span></div>
+    <div class="kpi"><b>24</b><span>sport-science sources in the AI knowledge base</span></div>
+    <div class="kpi"><b>0 / 8</b><span>gym-management features built</span></div>
+  </div>
+</section>
+
+<section>
+  <div>
+    <div class="eyebrow">Readiness scorecard</div>
+    <h2>Progress by business area</h2>
+  </div>
+  <div class="score">
+    <div class="row"><div class="lab">Member experience<small>AI coach, plans, logging, progress</small></div><div class="bar"><i style="width:80%;background:var(--ok)"></i></div><div class="pct">80%</div></div>
+    <div class="row"><div class="lab">Design &amp; brand<small>Coach Ring identity, slate theme</small></div><div class="bar"><i style="width:85%;background:var(--ok)"></i></div><div class="pct">85%</div></div>
+    <div class="row"><div class="lab">Platform coverage<small>Android only; iOS and web unset</small></div><div class="bar"><i style="width:40%;background:var(--warn)"></i></div><div class="pct">40%</div></div>
+    <div class="row"><div class="lab">Production infrastructure<small>Hosting, security, monitoring, release</small></div><div class="bar"><i style="width:20%;background:var(--bad)"></i></div><div class="pct">20%</div></div>
+    <div class="row"><div class="lab">Legal &amp; compliance<small>Privacy, licensing, health disclaimers</small></div><div class="bar"><i style="width:10%;background:var(--bad)"></i></div><div class="pct">10%</div></div>
+    <div class="row"><div class="lab">Gym operations<small>Memberships, classes, check-in, admin</small></div><div class="bar"><i style="width:0%;background:var(--bad)"></i></div><div class="pct">0%</div></div>
+    <div class="row"><div class="lab">Commercial engine<small>Pricing, billing, sales kit, pilots</small></div><div class="bar"><i style="width:0%;background:var(--bad)"></i></div><div class="pct">0%</div></div>
+  </div>
+  <p class="note">Percentages are a judgement of how close each area is to "a paying gym could rely on this", not a count of lines or tickets.</p>
+</section>
+
+<section>
+  <div>
+    <div class="eyebrow">Feature inventory</div>
+    <h2>What is built today</h2>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Capability</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Sign-up, login, Google sign-in, email verification</td><td><span class="pill done">Done</span></td><td>Firebase Auth; backend checks tokens and blocks unverified emails.</td></tr>
+      <tr><td>Fitness profile (goals, equipment, diet)</td><td><span class="pill done">Done</span></td><td>Includes options like Halal and "Full gym access".</td></tr>
+      <tr><td>AI-generated training plans</td><td><span class="pill done">Done</span></td><td>Structured output validated against a schema.</td></tr>
+      <tr><td>Exercise-by-exercise workout logging</td><td><span class="pill done">Done</span></td><td>Logs straight from the plan.</td></tr>
+      <tr><td>Progress tracking &amp; adaptive analysis</td><td><span class="pill done">Done</span></td><td>Progressive-overload analysis, strength trends, help sheets.</td></tr>
+      <tr><td>AI coach chat grounded in research (RAG)</td><td><span class="pill done">Done</span></td><td>Cites sources from the knowledge base. Our main differentiator.</td></tr>
+      <tr><td>Offline storage + cloud sync</td><td><span class="pill done">Done</span></td><td>SQLite on device, Firestore in the cloud, bounded concurrent sync.</td></tr>
+      <tr><td>iOS app</td><td><span class="pill none">Not started</span></td><td>Firebase not configured for iOS; no iOS project in the repo.</td></tr>
+      <tr><td>User roles &amp; subscription status</td><td><span class="pill part">Stub only</span></td><td>New users get <code>role: member</code>, <code>subscription_status: free</code>. Nothing reads these yet.</td></tr>
+      <tr><td>Gym membership management</td><td><span class="pill none">Not started</span></td><td>Listed as "In development" in README; no code.</td></tr>
+      <tr><td>Gym admin dashboard</td><td><span class="pill none">Not started</span></td><td>No web front end exists.</td></tr>
+      <tr><td>Class scheduling &amp; booking</td><td><span class="pill none">Not started</span></td><td></td></tr>
+      <tr><td>Personal-training reservations &amp; trainer management</td><td><span class="pill none">Not started</span></td><td></td></tr>
+      <tr><td>Attendance / check-in</td><td><span class="pill none">Not started</span></td><td></td></tr>
+      <tr><td>Gym business analytics</td><td><span class="pill none">Not started</span></td><td>Member-level analytics exist and can feed this later.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <div>
+    <div class="eyebrow">Gap analysis</div>
+    <h2>What stands between us and a signed gym</h2>
+  </div>
+  <div class="gaps">
+    <div class="gap">
+      <div class="sev b">Launch blockers</div>
+      <h3>Must fix before any paying customer</h3>
+      <ul>
+        <li><b>Copyrighted content in the AI.</b> The knowledge base holds full-text journal articles (one is marked © 2017 NSCA). Fine for a prototype, a legal liability in a sold product. Replace with our own summaries, open-access papers, or licensed content.</li>
+        <li><b>No production backend.</b> The app points at <code>10.0.2.2:8000</code>, the Android emulator's view of a laptop. Needs cloud hosting, a domain and HTTPS.</li>
+        <li><b>Placeholder app identity.</b> App ID is <code>com.example.fitcoach_ai</code>, which Google Play will not accept, and release builds are signed with debug keys.</li>
+        <li><b>Privacy policy, terms, account deletion.</b> Required by both app stores; none exist in the app.</li>
+        <li><b>Health-advice safeguards.</b> No disclaimer or pre-exercise screening (e.g. PAR-Q) before the AI prescribes training.</li>
+      </ul>
+    </div>
+    <div class="gap">
+      <div class="sev b">Product gaps</div>
+      <h3>What a gym owner is actually buying</h3>
+      <ul>
+        <li><b>Multi-gym (tenant) model.</b> Each gym needs its own members, staff and branding, isolated from other gyms.</li>
+        <li><b>Gym admin web portal.</b> Owners work at a desk: member list, engagement, who is at risk of cancelling.</li>
+        <li><b>Member onboarding by gym.</b> Invite codes or QR so a gym's members land in that gym's space.</li>
+        <li><b>Class schedule, booking, waitlists</b> and <b>QR check-in</b>.</li>
+        <li><b>Trainer role</b> to view clients' plans and adjust AI output.</li>
+        <li><b>Push notifications</b> for reminders, class changes and streaks.</li>
+      </ul>
+    </div>
+    <div class="gap">
+      <div class="sev h">Scale &amp; reliability</div>
+      <h3>Needed before more than a handful of gyms</h3>
+      <ul>
+        <li><b>AI cost control.</b> No rate limits or usage caps; each chat or plan call costs money via OpenRouter. We need per-member quotas and cost per member per month measured.</li>
+        <li><b>Model choice.</b> Running <code>gpt-oss-20b</code>, a small open model. Benchmark quality against stronger models before selling "AI coaching".</li>
+        <li><b>Security hardening.</b> API allows any origin (<code>CORS *</code>); Firestore security rules are not in the repo.</li>
+        <li><b>Monitoring.</b> No crash reporting, uptime alerts or product analytics.</li>
+        <li><b>CI/CD.</b> Tests exist but run by hand; no automated build or release pipeline.</li>
+      </ul>
+    </div>
+    <div class="gap">
+      <div class="sev h">Commercial</div>
+      <h3>The business around the software</h3>
+      <ul>
+        <li><b>Pricing &amp; packaging</b> per gym, validated in pilots.</li>
+        <li><b>Billing</b> to charge gyms (and later, members) through a payment provider.</li>
+        <li><b>White-label option</b>: gym's logo and colours inside the app. Strong selling point.</li>
+        <li><b>Sales kit</b>: demo gym with sample data, one-page pitch, ROI story around member retention.</li>
+        <li><b>Support process</b>, onboarding guide and a service-level commitment.</li>
+        <li><b>Data-protection compliance</b> for the launch market (e.g. Malaysia's PDPA if launching there; GDPR for any EU members).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div>
+    <div class="eyebrow">Strategic choice</div>
+    <h2>Two ways to reach revenue</h2>
+  </div>
+  <div class="paths">
+    <div class="path rec">
+      <div class="tag">Recommended · Path A</div>
+      <h3>AI coach as a retention add-on</h3>
+      <p>Sell the white-labelled AI coach to gyms that already use booking software. Gyms give it to members as a perk; we sell on retention and engagement.</p>
+      <ul>
+        <li>Builds on what already works</li>
+        <li>Paid pilot in ~10–12 weeks</li>
+        <li>No head-on fight with established gym-management platforms</li>
+        <li>Gym management features come later, driven by pilot feedback</li>
+      </ul>
+    </div>
+    <div class="path">
+      <div class="tag">Path B</div>
+      <h3>Full gym management platform</h3>
+      <p>Build memberships, billing, classes, check-in and admin before selling, competing with established all-in-one gym platforms.</p>
+      <ul>
+        <li>Larger contract value per gym</li>
+        <li>9–12+ months before first sale</li>
+        <li>Gyms must switch away from their current system, a hard sale</li>
+        <li>The AI coach becomes one feature among many</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div>
+    <div class="eyebrow">Roadmap · Path A</div>
+    <h2>From prototype to paying gyms</h2>
+  </div>
+  <div class="phases">
+    <div class="phase now">
+      <div class="when">Phase 0 · Weeks 0–4, alongside Phase 1</div>
+      <h3>Validate demand with preorders</h3>
+      <ul>
+        <li>Launch the early-access page (gym "Founding Gym" reservations + member waitlist, no payment)</li>
+        <li>Visit or call 30–50 local gyms with a demo; send them the gym link</li>
+        <li>Promote the member link on social media and in gyms; members name their gym, which gives warm leads</li>
+        <li>Measure who says "would pay now", which features gyms tick, and what price they expect</li>
+      </ul>
+      <div class="exit">Go signal: 10+ gyms reserve a founding spot, at least 3 of them ready for a paid pilot, and 200+ member sign-ups. Below half of that, revisit positioning before building Phase 2.</div>
+    </div>
+    <div class="phase">
+      <div class="when">Phase 1 · Weeks 1–3</div>
+      <h3>Commercial hygiene</h3>
+      <ul>
+        <li>Host the backend (HTTPS, domain), lock down CORS, add rate limits and AI usage caps</li>
+        <li>Real app ID, release signing, Play Console internal testing track</li>
+        <li>Replace copyrighted knowledge with summaries or licensed sources</li>
+        <li>Privacy policy, terms, in-app account deletion, health disclaimer and screening</li>
+        <li>Crash reporting, Firestore security rules committed and tested</li>
+      </ul>
+      <div class="exit">Exit test: a stranger can install from the Play Store and use it safely.</div>
+    </div>
+    <div class="phase">
+      <div class="when">Phase 2 · Weeks 4–10</div>
+      <h3>Gym pilot edition</h3>
+      <ul>
+        <li>Gym (tenant) data model, invite-code onboarding, gym branding in app</li>
+        <li>Admin web portal: members, engagement, at-risk members, trainer accounts</li>
+        <li>iOS build and App Store submission</li>
+        <li>Push notifications; simple class timetable view</li>
+        <li>Demo gym with sample data for sales calls</li>
+      </ul>
+      <div class="exit">Exit test: a gym owner can onboard 50 members without our help.</div>
+    </div>
+    <div class="phase">
+      <div class="when">Phase 3 · Weeks 11–16</div>
+      <h3>Paid pilots</h3>
+      <ul>
+        <li>2–3 local gyms on a discounted pilot contract</li>
+        <li>Track weekly active members, workouts logged, plan adherence, and churn against the gym's baseline</li>
+        <li>Billing to gyms; measure AI cost per member</li>
+      </ul>
+      <div class="exit">Exit test: pilot gyms renew at full price, with retention data for the case study.</div>
+    </div>
+    <div class="phase">
+      <div class="when">Phase 4 · Months 5–9</div>
+      <h3>Expand to gym operations</h3>
+      <ul>
+        <li>Class booking, waitlists, QR check-in, PT reservations</li>
+        <li>Membership plans and member billing</li>
+        <li>Integrations with popular gym-management systems</li>
+        <li>Owner analytics: attendance, retention, revenue</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div>
+    <div class="eyebrow">Pricing hypothesis</div>
+    <h2>How we could charge gyms</h2>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Tier</th><th>For</th><th>Includes</th><th>Model</th></tr></thead>
+    <tbody>
+      <tr><td><b>Coach</b></td><td>Small gyms, studios</td><td>AI coach app for members, admin portal, basic engagement reports</td><td>Flat monthly fee up to a member cap</td></tr>
+      <tr><td><b>Coach Pro</b></td><td>Mid-size gyms</td><td>Everything in Coach plus gym branding, trainer accounts, at-risk alerts</td><td>Per active member per month</td></tr>
+      <tr><td><b>Operations</b> (Phase 4)</td><td>Gyms replacing their system</td><td>Bookings, check-in, memberships, billing</td><td>Per location per month</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Price points should be set from pilot conversations and measured AI cost per member; neither exists yet, so no figures are proposed here.</p>
+</section>
+
+<section>
+  <div>
+    <div class="eyebrow">Next decisions</div>
+    <h2>What leadership needs to decide now</h2>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Decision</th><th>Why it matters</th></tr></thead>
+    <tbody>
+      <tr><td>Founding Gym offer and demand targets</td><td>The preorder page promises a free pilot and founding pricing; confirm the offer and the go/no-go thresholds before promoting it.</td></tr>
+      <tr><td>Path A (add-on) or Path B (full platform)</td><td>Sets the next 6–12 months of engineering and the sales pitch.</td></tr>
+      <tr><td>Launch market and first pilot gyms</td><td>Determines data-protection law, payment provider, language and pricing.</td></tr>
+      <tr><td>Knowledge-base licensing approach</td><td>Must be settled before any paid use of the AI coach.</td></tr>
+      <tr><td>Budget for AI model and hosting</td><td>Drives model choice, per-member quotas and gross margin.</td></tr>
+      <tr><td>iOS priority</td><td>Many gym members use iPhones; a gym cannot roll out an Android-only app to everyone.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>Prepared from a direct review of the FitCoach AI repository (Flutter app, FastAPI backend, tests and docs). Timelines assume one or two full-time developers and are estimates, not commitments.</footer>
+</div>

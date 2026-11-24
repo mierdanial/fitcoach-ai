@@ -87,3 +87,6 @@ Thumbs.db
 /mobile/third_party/*/test/
 /mobile/third_party/*/test_driver/
 
+
+# Preorder exports (personal data)
+preorders*.csv

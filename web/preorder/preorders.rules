@@ -1,0 +1,31 @@
+// Firestore rule block for the preorder page.
+// MERGE this `match` block into the project's existing rules inside
+// `service cloud.firestore { match /databases/{database}/documents { ... } }`.
+// Do not deploy this file on its own: it would replace the app's current rules.
+//
+// Anyone may create one well-formed reservation. Nobody can read, edit or
+// delete reservations from a browser; the team reads them with
+// backend/scripts/export_preorders.py (Admin SDK bypasses rules).
+
+match /preorders/{id} {
+  allow read, update, delete: if false;
+
+  allow create: if
+    request.resource.data.keys().hasOnly([
+      'type', 'source', 'name', 'role', 'email', 'phone', 'gymName',
+      'city', 'country', 'memberCount', 'locations', 'currentSoftware',
+      'interests', 'willingToPay', 'priceExpectation', 'notes',
+      'platform', 'goal', 'consent', 'createdAt'
+    ])
+    && request.resource.data.type in ['gym', 'individual']
+    && request.resource.data.consent == true
+    && request.resource.data.createdAt == request.time
+    && request.resource.data.email is string
+    && request.resource.data.email.size() <= 200
+    && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+    && request.resource.data.name is string
+    && request.resource.data.name.size() <= 100
+    && request.resource.data.willingToPay in ['yes_now', 'yes_later', 'maybe', 'gym_only', 'no']
+    && (!('notes' in request.resource.data) || request.resource.data.notes.size() <= 1000)
+    && (!('interests' in request.resource.data) || request.resource.data.interests.size() <= 10);
+}
