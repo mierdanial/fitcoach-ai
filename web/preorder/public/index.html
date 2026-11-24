@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FitCoach AI · Early Access</title>
+<meta name="description" content="Reserve early access to FitCoach AI, the research-backed AI coach for gyms and their members.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: pitch on the left, reservation form on the right; stacks on phones. Colours match the app's slate theme and Coach Ring orange. */
+:root{
+  --bg:#111419; --surface:#1a2029; --input:#141920; --fg:#edf1f7; --muted:#96a3b4; --line:#394453;
+  --accent:#ff5a36; --blue:#8daedb; --ok:#95c6ae; --bad:#e6a0a6;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body);min-height:100vh}
+.wrap{max-width:1080px;margin:0 auto;padding-block:40px 64px;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:center;gap:10px;font:700 1.1rem var(--display);margin-bottom:40px}
+.brand svg{width:30px;height:30px}
+.grid{display:grid;grid-template-columns:1fr 440px;gap:48px;align-items:start}
+h1{font:700 clamp(2rem,4.5vw,3rem)/1.08 var(--display);letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{color:var(--muted);font-size:1.08rem;max-width:52ch;margin:0 0 28px}
+.points{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:14px}
+.points li{display:grid;grid-template-columns:22px 1fr;gap:12px}
+.points li::before{content:"";width:10px;height:10px;margin-top:8px;border-radius:50%;border:2px solid var(--accent)}
+.points b{display:block}
+.points span{color:var(--muted);font-size:.92rem}
+.founding{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--surface);font-size:.92rem}
+.founding strong{color:var(--accent);font-family:var(--display)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:4px;margin-bottom:18px}
+.tabs button{all:unset;cursor:pointer;text-align:center;padding:9px;border-radius:7px;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:#1a0d08}
+.tabs button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+form{display:grid;gap:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:grid;gap:5px;font-size:.85rem;font-weight:500}
+label small{color:var(--muted);font-weight:400}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--input);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
+textarea{resize:vertical;min-height:70px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:0;border-color:transparent}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:7px}
+legend{font-size:.85rem;font-weight:500;margin-bottom:6px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:.88rem}
+.check input{width:auto;margin-top:4px;accent-color:var(--accent)}
+.hp{position:absolute;left:-9999px}
+button.submit{font:600 1rem var(--display);background:var(--accent);color:#1a0d08;border:0;border-radius:10px;padding:13px;cursor:pointer}
+button.submit:disabled{opacity:.6;cursor:wait}
+button.submit:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.fine{font-size:.78rem;color:var(--muted)}
+.msg{border-radius:8px;padding:10px 12px;font-size:.9rem}
+.msg.ok{background:#1d2d27;color:var(--ok)}
+.msg.err{background:#33222a;color:var(--bad)}
+.done{text-align:center;padding:30px 10px;display:grid;gap:10px}
+.done h2{font:700 1.5rem var(--display);margin:0}
+footer{margin-top:56px;color:var(--muted);font-size:.8rem}
+@media (max-width:880px){.grid{grid-template-columns:1fr}}
+@media (max-width:460px){.row2,.checks{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="#ff5a36" stroke-width="4"/><circle cx="16" cy="16" r="4" fill="#edf1f7"/></svg>
+    FitCoach AI
+  </div>
+
+  <div class="grid">
+    <div>
+      <h1>An AI coach for every member. <em>Branded by your gym.</em></h1>
+      <p class="lede">FitCoach AI writes personal training plans, tracks every set, and answers members' questions with advice grounded in sport-science research. Gyms get a coaching app that keeps members training, and keeps them renewing.</p>
+      <ul class="points">
+        <li><div><b>Personal plans in seconds</b><span>Built from each member's goals, equipment, schedule and diet.</span></div></li>
+        <li><div><b>Coaching that cites the research</b><span>Answers on hypertrophy, recovery, protein and progressive overload, with sources.</span></div></li>
+        <li><div><b>Progress members can see</b><span>Exercise-by-exercise logging, strength trends and adaptive plan reviews.</span></div></li>
+        <li><div><b>For gym owners</b><span>Your branding, member engagement reports, and alerts for members at risk of cancelling.</span></div></li>
+      </ul>
+      <div class="founding" id="founding-note">
+        <strong>Founding Gym program</strong><br>
+        The first gyms to reserve get a free pilot at launch and founding pricing locked in. No payment now.
+      </div>
+    </div>
+
+    <div class="card" id="card">
+      <div class="tabs" role="tablist" aria-label="Who is reserving">
+        <button type="button" role="tab" id="tab-gym" aria-selected="true" aria-controls="form-gym">I run a gym</button>
+        <button type="button" role="tab" id="tab-ind" aria-selected="false" aria-controls="form-ind">I'm a gym member</button>
+      </div>
+
+      <!-- GYM FORM -->
+      <form id="form-gym" data-type="gym" novalidate>
+        <div class="row2">
+          <label>Your name<input id="g-name" name="name" required maxlength="100" autocomplete="name"></label>
+          <label>Your role
+            <select id="g-role" name="role" required>
+              <option value="">Choose…</option><option>Owner</option><option>Manager</option><option>Head trainer</option><option>Other</option>
+            </select>
+          </label>
+        </div>
+        <label>Work email<input id="g-email" name="email" type="email" required maxlength="200" autocomplete="email"></label>
+        <label>Phone / WhatsApp <small>(optional)</small><input id="g-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
+        <label>Gym name<input id="g-gym" name="gymName" required maxlength="120" autocomplete="organization"></label>
+        <div class="row2">
+          <label>City<input id="g-city" name="city" required maxlength="80"></label>
+          <label>Country<input id="g-country" name="country" required maxlength="80" autocomplete="country-name"></label>
+        </div>
+        <div class="row2">
+          <label>Active members
+            <select id="g-members" name="memberCount" required>
+              <option value="">Choose…</option><option>Under 100</option><option>100–300</option><option>300–1,000</option><option>1,000–3,000</option><option>Over 3,000</option>
+            </select>
+          </label>
+          <label>Locations
+            <select id="g-locations" name="locations" required>
+              <option value="">Choose…</option><option>1</option><option>2–5</option><option>6+</option>
+            </select>
+          </label>
+        </div>
+        <label>Current gym software
+          <select id="g-software" name="currentSoftware" required>
+            <option value="">Choose…</option><option>None / spreadsheets</option><option>A gym management system</option><option>Built in-house</option><option>Not sure</option>
+          </select>
+        </label>
+        <fieldset>
+          <legend>What would you use? <small>(pick any)</small></legend>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="interests" value="ai_coach">AI coach for members</label>
+            <label class="check"><input type="checkbox" name="interests" value="branding">App in our branding</label>
+            <label class="check"><input type="checkbox" name="interests" value="retention">Retention / at-risk alerts</label>
+            <label class="check"><input type="checkbox" name="interests" value="class_booking">Class booking</label>
+            <label class="check"><input type="checkbox" name="interests" value="check_in">QR check-in</label>
+            <label class="check"><input type="checkbox" name="interests" value="memberships">Membership billing</label>
+            <label class="check"><input type="checkbox" name="interests" value="trainers">Trainer accounts</label>
+            <label class="check"><input type="checkbox" name="interests" value="analytics">Business analytics</label>
+          </div>
+        </fieldset>
+        <label>If it works as described, would you pay for it?
+          <select id="g-pay" name="willingToPay" required>
+            <option value="">Choose…</option>
+            <option value="yes_now">Yes, I'd sign up for a paid pilot</option>
+            <option value="yes_later">Yes, after a free trial</option>
+            <option value="maybe">Maybe, I need to see it first</option>
+            <option value="no">No</option>
+          </select>
+        </label>
+        <label>What would you expect to pay per month? <small>(optional, any currency)</small><input id="g-price" name="priceExpectation" maxlength="80"></label>
+        <label>Anything else we should know? <small>(optional)</small><textarea id="g-notes" name="notes" maxlength="1000"></textarea></label>
+        <label class="hp" aria-hidden="true">Leave empty<input id="g-website" name="website" tabindex="-1" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" id="g-consent" name="consent" required>I agree that FitCoach AI may store these details and contact me about early access. I can ask for them to be deleted at any time.</label>
+        <button class="submit" type="submit">Reserve a founding spot</button>
+        <div class="msg" role="status" hidden></div>
+        <p class="fine">No payment is taken. This is a reservation of interest, not a contract.</p>
+      </form>
+
+      <!-- INDIVIDUAL FORM -->
+      <form id="form-ind" data-type="individual" novalidate hidden>
+        <label>Your name<input id="i-name" name="name" required maxlength="100" autocomplete="name"></label>
+        <label>Email<input id="i-email" name="email" type="email" required maxlength="200" autocomplete="email"></label>
+        <div class="row2">
+          <label>Country<input id="i-country" name="country" required maxlength="80" autocomplete="country-name"></label>
+          <label>Phone
+            <select id="i-platform" name="platform" required>
+              <option value="">Choose…</option><option>Android</option><option>iPhone</option>
+            </select>
+          </label>
+        </div>
+        <label>Your main goal
+          <select id="i-goal" name="goal" required>
+            <option value="">Choose…</option><option>Lose fat</option><option>Build muscle</option><option>Get stronger</option><option>Improve endurance</option><option>General health</option>
+          </select>
+        </label>
+        <label>Which gym do you train at? <small>(optional, we'll let them know you asked)</small><input id="i-gym" name="gymName" maxlength="120"></label>
+        <label>Would you pay for FitCoach AI yourself?
+          <select id="i-pay" name="willingToPay" required>
+            <option value="">Choose…</option>
+            <option value="yes_now">Yes, I'd pre-order it</option>
+            <option value="yes_later">Yes, after a free trial</option>
+            <option value="gym_only">Only if my gym provides it</option>
+            <option value="no">No</option>
+          </select>
+        </label>
+        <label>What would you expect to pay per month? <small>(optional, any currency)</small><input id="i-price" name="priceExpectation" maxlength="80"></label>
+        <label class="hp" aria-hidden="true">Leave empty<input id="i-website" name="website" tabindex="-1" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" id="i-consent" name="consent" required>I agree that FitCoach AI may store these details and email me about early access. I can ask for them to be deleted at any time.</label>
+        <button class="submit" type="submit">Join early access</button>
+        <div class="msg" role="status" hidden></div>
+        <p class="fine">Free to join. No payment is taken.</p>
+      </form>
+
+      <div class="done" id="done" hidden>
+        <h2>You're on the list.</h2>
+        <p id="done-text">We'll email you before launch.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>© FitCoach AI. Your details are used only to contact you about FitCoach AI early access and are never sold.</footer>
+</div>
+
+<script type="module">
+import { FIREBASE_CONFIG } from "./firebase-config.js";
+
+const configured = FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("REPLACE");
+let saveReservation;
+
+if (configured) {
+  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const { getFirestore, collection, addDoc, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const db = getFirestore(initializeApp(FIREBASE_CONFIG));
+  saveReservation = (data) => addDoc(collection(db, "preorders"), { ...data, createdAt: serverTimestamp() });
+}
+
+// Tabs
+const tabs = { gym: document.getElementById("tab-gym"), ind: document.getElementById("tab-ind") };
+const forms = { gym: document.getElementById("form-gym"), ind: document.getElementById("form-ind") };
+function show(which) {
+  for (const k of ["gym", "ind"]) {
+    tabs[k].setAttribute("aria-selected", String(k === which));
+    forms[k].hidden = k !== which;
+  }
+  document.getElementById("founding-note").hidden = which !== "gym";
+}
+tabs.gym.addEventListener("click", () => show("gym"));
+tabs.ind.addEventListener("click", () => show("ind"));
+if (new URLSearchParams(location.search).get("for") === "members") show("ind");
+
+// Campaign source, e.g. ?src=instagram — lets us compare channels.
+const source = (new URLSearchParams(location.search).get("src") || "direct").slice(0, 40).replace(/[^\w-]/g, "");
+
+function collect(form) {
+  const data = { type: form.dataset.type, source };
+  const interests = [];
+  for (const el of form.elements) {
+    if (!el.name || el.name === "website") continue;
+    if (el.name === "interests") { if (el.checked) interests.push(el.value); continue; }
+    if (el.type === "checkbox") { data[el.name] = el.checked; continue; }
+    const v = el.value.trim();
+    if (v) data[el.name] = v;
+  }
+  if (form.dataset.type === "gym") data.interests = interests;
+  data.email = (data.email || "").toLowerCase();
+  return data;
+}
+
+function setMsg(form, kind, text) {
+  const m = form.querySelector(".msg");
+  m.className = "msg " + kind; m.textContent = text; m.hidden = !text;
+}
+
+for (const form of Object.values(forms)) {
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    setMsg(form, "", "");
+    if (form.querySelector('[name="website"]').value) return; // bot
+    if (!form.checkValidity()) {
+      const bad = form.querySelector(":invalid");
+      setMsg(form, "err", bad && bad.type === "checkbox"
+        ? "Please tick the consent box so we can contact you."
+        : "Please fill in the highlighted fields. A valid email is required.");
+      bad && bad.focus();
+      return;
+    }
+    const data = collect(form);
+    if (!saveReservation) {
+      setMsg(form, "err", "Preview mode: the form is not connected to the database yet. Add the Firebase web config in firebase-config.js.");
+      return;
+    }
+    const btn = form.querySelector("button.submit");
+    btn.disabled = true;
+    try {
+      await saveReservation(data);
+      form.hidden = true;
+      document.querySelector(".tabs").hidden = true;
+      document.getElementById("done-text").textContent = data.type === "gym"
+        ? "Thanks. We'll contact you within a few days to set up a short demo and confirm your founding spot."
+        : "Thanks. We'll email you when early access opens.";
+      document.getElementById("done").hidden = false;
+    } catch (err) {
+      console.error(err);
+      setMsg(form, "err", "We couldn't save your reservation. Check your connection and try again.");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+</script>
+</body>
+</html>
