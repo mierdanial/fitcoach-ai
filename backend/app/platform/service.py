@@ -7,7 +7,8 @@ rules hold no matter which client calls the API.
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
@@ -52,10 +53,18 @@ def get_or_create_user(db: Session, token: dict) -> User:
     user = db.scalar(select(User).where(User.firebase_uid == uid))
     if user is None:
         name = (token.get("name") or "").strip() or email.split("@")[0]
-        user = User(firebase_uid=uid, email=email, display_name=name[:120])
-        db.add(user)
-        db.flush()
-    elif email and user.email != email:
+        candidate = User(firebase_uid=uid, email=email, display_name=name[:120])
+        try:
+            # Savepoint: two first requests at once (the app loads several
+            # screens in parallel) must not fail with a duplicate-key error.
+            with db.begin_nested():
+                db.add(candidate)
+            return candidate
+        except IntegrityError:
+            user = db.scalar(select(User).where(User.firebase_uid == uid))
+            if user is None:
+                raise
+    if email and user.email != email:
         user.email = email  # keep in sync with Firebase (e.g. email change)
     return user
 
@@ -257,8 +266,32 @@ def remove_member(db: Session, ctx: WorkspaceContext, actor: User, member_id: st
     member.removed_at = utcnow()
     end_assignments_for(db, member)
     cancel_open_requests_for(db, member)
+    revoke_invitations_from(db, ctx.workspace.id, member)
     audit(db, actor, "member.removed", "workspace_member", member.id, ctx.workspace.id,
           role=member.role)
+
+
+def revoke_invitations_from(db: Session, workspace_id: str, member: WorkspaceMember) -> None:
+    """Invitations a removed staff member sent, or that would assign clients to
+    a removed trainer, must not let anyone join afterwards."""
+    if member.role not in ("manager", "trainer"):
+        return
+    still_staff = db.scalar(select(WorkspaceMember.id).where(
+        WorkspaceMember.workspace_id == workspace_id,
+        WorkspaceMember.user_id == member.user_id,
+        WorkspaceMember.role.in_(("owner", "manager", "trainer")),
+        WorkspaceMember.status == "active",
+    ))
+    conditions = [Invitation.trainer_member_id == member.id]
+    if not still_staff:
+        conditions.append(Invitation.invited_by_user_id == member.user_id)
+    for invitation in db.scalars(select(Invitation).where(
+        Invitation.workspace_id == workspace_id,
+        Invitation.status == "pending",
+        or_(*conditions),
+    )):
+        invitation.status = "revoked"
+        invitation.responded_at = utcnow()
 
 
 def cancel_open_requests_for(db: Session, member: WorkspaceMember) -> None:
