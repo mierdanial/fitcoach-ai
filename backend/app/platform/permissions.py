@@ -20,13 +20,15 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "invitations.view_all": frozenset({"owner", "manager"}),
     "clients.view_all": frozenset({"owner", "manager"}),
     "clients.assign": frozenset({"owner", "manager"}),
+    # A gym trainer hands a client back to the gym (owners/managers reassign).
+    "clients.release": frozenset({"trainer"}),
     "requests.decide_any": frozenset({"owner", "manager"}),
     "dashboard.business": frozenset({"owner", "manager"}),
 }
 
 # Permissions that only make sense in a gym workspace (a solo workspace has
 # exactly one trainer, so there is nobody to invite or assign clients to).
-GYM_ONLY = frozenset({"invite.manager", "invite.trainer", "clients.assign"})
+GYM_ONLY = frozenset({"invite.manager", "invite.trainer", "clients.assign", "clients.release"})
 
 
 @dataclass

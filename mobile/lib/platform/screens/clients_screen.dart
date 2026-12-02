@@ -18,12 +18,14 @@ import 'workspace_settings_screen.dart';
 class ClientsScreen extends ConsumerStatefulWidget {
   final String workspaceId;
   final bool canAssign;
+  final bool isGym;
   final String? trainerCode;
 
   const ClientsScreen({
     super.key,
     required this.workspaceId,
     required this.canAssign,
+    required this.isGym,
     this.trainerCode,
   });
 
@@ -71,8 +73,11 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     if (!mounted) return;
     setState(() => _busyRequest = null);
     if (ok) {
-      showMessage(context,
-          approve ? '${request.clientName} is now your client.' : 'Request declined.');
+      showMessage(
+          context,
+          approve
+              ? '${request.clientName} is now your client.'
+              : 'Request declined.');
       _reload();
     }
   }
@@ -93,7 +98,8 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     if (sent == true && mounted) showMessage(context, 'Invitation sent.');
   }
 
-  Future<void> _assign(ClientInfo client, List<WorkspaceMemberInfo> trainers) async {
+  Future<void> _assign(
+      ClientInfo client, List<WorkspaceMemberInfo> trainers) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -160,7 +166,8 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _busyRequest == null ? () => _decide(r, false) : null,
+                      onPressed:
+                          _busyRequest == null ? () => _decide(r, false) : null,
                       child: const Text('Decline'),
                     ),
                   ),
@@ -170,7 +177,8 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                       label: 'Approve',
                       icon: Icons.check,
                       loading: _busyRequest == r.id,
-                      onPressed: _busyRequest == null ? () => _decide(r, true) : null,
+                      onPressed:
+                          _busyRequest == null ? () => _decide(r, true) : null,
                     ),
                   ),
                 ],
@@ -180,23 +188,113 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
         ),
       );
 
-  Widget _clientCard(ClientInfo c, List<WorkspaceMemberInfo> trainers) => Padding(
+  Widget _clientMenu(ClientInfo c, List<WorkspaceMemberInfo> trainers) =>
+      PopupMenuButton<String>(
+        tooltip: 'Actions for ${c.displayName}',
+        icon: const Icon(Icons.more_vert, color: FitCoachColors.textMuted),
+        onSelected: (action) => switch (action) {
+          'assign' => _assign(c, trainers),
+          'release' => _release(c),
+          _ => _remove(c),
+        },
+        itemBuilder: (_) => [
+          if (widget.canAssign && trainers.isNotEmpty)
+            const PopupMenuItem(value: 'assign', child: Text('Change trainer')),
+          if (widget.isGym && !widget.canAssign)
+            const PopupMenuItem(
+                value: 'release', child: Text('Release client')),
+          if (widget.canAssign || !widget.isGym)
+            PopupMenuItem(
+              value: 'remove',
+              child: Text(widget.isGym ? 'Remove from gym' : 'Remove client'),
+            ),
+        ],
+      );
+
+  Future<bool> _confirm(String title, String body, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(action)),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _release(ClientInfo c) async {
+    final confirmed = await _confirm(
+      'Release ${c.displayName}?',
+      'You will stop coaching them. They stay at the gym without a trainer until a '
+          'manager assigns someone new.',
+      'Release',
+    );
+    if (!confirmed || !mounted) return;
+    final ok = await runGuarded(
+        context,
+        () => ref
+            .read(platformApiProvider)
+            .releaseClient(widget.workspaceId, c.memberId));
+    if (ok && mounted) {
+      showMessage(context, '${c.displayName} was released to the gym.');
+      _reload();
+    }
+  }
+
+  Future<void> _remove(ClientInfo c) async {
+    final confirmed = await _confirm(
+      widget.isGym
+          ? 'Remove ${c.displayName} from the gym?'
+          : 'Remove ${c.displayName}?',
+      widget.isGym
+          ? 'They lose access to this gym and their trainer. They can only return through '
+              'a new invitation or an approved request.'
+          : 'They will no longer be your client. They can only return through a new '
+              'invitation or an approved request.',
+      'Remove',
+    );
+    if (!confirmed || !mounted) return;
+    final ok = await runGuarded(
+        context,
+        () => ref
+            .read(platformApiProvider)
+            .removeMember(widget.workspaceId, c.memberId));
+    if (ok && mounted) {
+      showMessage(context, '${c.displayName} was removed.');
+      _reload();
+    }
+  }
+
+  Widget _clientCard(ClientInfo c, List<WorkspaceMemberInfo> trainers) =>
+      Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: FcCard(
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-          onTap: widget.canAssign && trainers.isNotEmpty ? () => _assign(c, trainers) : null,
+          onTap: widget.canAssign && trainers.isNotEmpty
+              ? () => _assign(c, trainers)
+              : null,
           child: Row(
             children: [
               CircleAvatar(
                 backgroundColor: FitCoachColors.primaryContainer,
-                child: Text(c.displayName.isEmpty ? '?' : c.displayName[0].toUpperCase()),
+                child: Text(c.displayName.isEmpty
+                    ? '?'
+                    : c.displayName[0].toUpperCase()),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(c.displayName, style: Theme.of(context).textTheme.titleSmall),
+                    Text(c.displayName,
+                        style: Theme.of(context).textTheme.titleSmall),
                     Text(c.email, style: Theme.of(context).textTheme.bodySmall),
                     if (widget.canAssign) ...[
                       const SizedBox(height: 6),
@@ -210,8 +308,7 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                   ],
                 ),
               ),
-              if (widget.canAssign && trainers.isNotEmpty)
-                const Icon(Icons.swap_horiz, color: FitCoachColors.textMuted),
+              _clientMenu(c, trainers),
             ],
           ),
         ),
@@ -245,7 +342,8 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
           } else {
             final data = snapshot.data!;
             if (data.requests.isNotEmpty) {
-              children.add(_section('Requests waiting for approval (${data.requests.length})'));
+              children.add(_section(
+                  'Requests waiting for approval (${data.requests.length})'));
               children.addAll(data.requests.map(_requestCard));
             }
             if (data.clients.isEmpty) {
@@ -259,11 +357,13 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                         'trainer\'s code.',
               ));
             } else {
-              final unassigned = data.clients.where((c) => c.trainerMemberId == null).length;
+              final unassigned =
+                  data.clients.where((c) => c.trainerMemberId == null).length;
               children.add(_section(widget.canAssign && unassigned > 0
                   ? '${data.clients.length} clients · $unassigned without a trainer'
                   : '${data.clients.length} clients'));
-              children.addAll(data.clients.map((c) => _clientCard(c, data.trainers)));
+              children.addAll(
+                  data.clients.map((c) => _clientCard(c, data.trainers)));
             }
             if (widget.trainerCode != null) {
               children.add(const SizedBox(height: 8));

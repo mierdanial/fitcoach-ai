@@ -31,7 +31,8 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
 
   Future<_CoachingData> _load() async {
     final api = ref.read(platformApiProvider);
-    final results = await Future.wait<Object>([api.myCoaching(), api.myConnectionRequests()]);
+    final results = await Future.wait<Object>(
+        [api.myCoaching(), api.myConnectionRequests()]);
     return _CoachingData(
       results[0] as List<CoachingInfo>,
       results[1] as List<ConnectionRequestInfo>,
@@ -63,14 +64,49 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
     if (ok) {
       _code.clear();
       _message.clear();
-      showMessage(context, 'Request sent. Your trainer will approve it in FitCoach.');
+      showMessage(
+          context, 'Request sent. Your trainer will approve it in FitCoach.');
+      _reload();
+    }
+  }
+
+  Future<void> _leave(CoachingInfo coaching) async {
+    final who = coaching.trainerName ?? coaching.workspaceName;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Leave $who?'),
+        content: Text(coaching.workspaceType == 'gym'
+            ? 'You will leave ${coaching.workspaceName} and your trainer there will no '
+                'longer see your details. Your own workouts and AI coach stay with you.'
+            : '$who will no longer be your trainer or see your details. Your own '
+                'workouts and AI coach stay with you.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Stay')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Leave')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final ok = await runGuarded(context, () async {
+      await ref.read(platformApiProvider).leaveWorkspace(coaching.workspaceId);
+      await ref.read(platformProvider.notifier).refresh();
+    });
+    if (ok && mounted) {
+      showMessage(context, 'You left ${coaching.workspaceName}.');
       _reload();
     }
   }
 
   Future<void> _cancel(ConnectionRequestInfo request) async {
     final ok = await runGuarded(
-        context, () => ref.read(platformApiProvider).cancelConnectionRequest(request.id));
+        context,
+        () =>
+            ref.read(platformApiProvider).cancelConnectionRequest(request.id));
     if (ok && mounted) _reload();
   }
 
@@ -79,7 +115,10 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
         title: 'My coaching',
         showBack: true,
         actions: [
-          IconButton(tooltip: 'Refresh', onPressed: _reload, icon: const Icon(Icons.refresh)),
+          IconButton(
+              tooltip: 'Refresh',
+              onPressed: _reload,
+              icon: const Icon(Icons.refresh)),
         ],
         children: [
           FutureBuilder<_CoachingData>(
@@ -101,8 +140,12 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
                 );
               }
               final data = snapshot.data!;
-              final pending = data.requests.where((r) => r.status == 'pending').toList();
-              final recent = data.requests.where((r) => r.status != 'pending').take(3).toList();
+              final pending =
+                  data.requests.where((r) => r.status == 'pending').toList();
+              final recent = data.requests
+                  .where((r) => r.status != 'pending')
+                  .take(3)
+                  .toList();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -111,7 +154,8 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
                     const PlatformMessage(
                       icon: Icons.sports_gymnastics,
                       title: 'No trainer yet',
-                      body: 'Enter your trainer\'s code below, or accept an invitation from '
+                      body:
+                          'Enter your trainer\'s code below, or accept an invitation from '
                           'your trainer or gym.',
                     ),
                   for (final t in data.trainers) ...[
@@ -125,14 +169,22 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(t.trainerName ?? 'Trainer to be assigned',
-                                    style: Theme.of(context).textTheme.titleSmall),
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall),
                                 Text(t.workspaceName,
-                                    style: Theme.of(context).textTheme.bodySmall),
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall),
                                 if (t.trainerEmail != null)
                                   Text(t.trainerEmail!,
-                                      style: Theme.of(context).textTheme.bodySmall),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall),
                               ],
                             ),
+                          ),
+                          TextButton(
+                            onPressed: () => _leave(t),
+                            child: const Text('Leave'),
                           ),
                         ],
                       ),
@@ -152,9 +204,13 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(r.trainerName,
-                                      style: Theme.of(context).textTheme.titleSmall),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall),
                                   Text(r.workspaceName,
-                                      style: Theme.of(context).textTheme.bodySmall),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall),
                                   const SizedBox(height: 6),
                                   StatusPill(
                                     requestStatusLabel(r.status),
@@ -169,7 +225,9 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
                               ),
                             ),
                             if (r.status == 'pending')
-                              TextButton(onPressed: () => _cancel(r), child: const Text('Cancel')),
+                              TextButton(
+                                  onPressed: () => _cancel(r),
+                                  child: const Text('Cancel')),
                           ],
                         ),
                       ),
@@ -196,9 +254,12 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
                     decoration: const InputDecoration(
                         labelText: 'Trainer code', hintText: 'e.g. ABCD-2345'),
                     validator: (value) {
-                      final cleaned =
-                          (value ?? '').toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-                      return cleaned.length == 8 ? null : 'Codes have 8 letters and numbers.';
+                      final cleaned = (value ?? '')
+                          .toUpperCase()
+                          .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+                      return cleaned.length == 8
+                          ? null
+                          : 'Codes have 8 letters and numbers.';
                     },
                   ),
                   const SizedBox(height: 12),

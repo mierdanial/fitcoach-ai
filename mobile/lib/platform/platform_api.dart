@@ -95,8 +95,12 @@ class PlatformApi {
       // FastAPI validation errors: name the first field that failed.
       final first = detail.first;
       final loc = first is Map ? (first['loc'] as List?)?.last : null;
-      return PlatformApiException(status, 'invalid',
-          loc == null ? 'Please check the details you entered.' : 'Please check the $loc field.');
+      return PlatformApiException(
+          status,
+          'invalid',
+          loc == null
+              ? 'Please check the details you entered.'
+              : 'Please check the $loc field.');
     }
     final message = switch (status) {
       401 => 'Your session has expired. Please sign in again.',
@@ -117,9 +121,11 @@ class PlatformApi {
 
   // ------------------------------------------------------------- account
 
-  Future<MeData> me() async => MeData.fromJson(_map(await _request('GET', '/me')));
+  Future<MeData> me() async =>
+      MeData.fromJson(_map(await _request('GET', '/me')));
 
-  Future<MeData> setAccountType(AccountType type, {String? displayName}) async =>
+  Future<MeData> setAccountType(AccountType type,
+          {String? displayName}) async =>
       MeData.fromJson(_map(await _request('PUT', '/me/account-type', {
         'account_type': accountTypeToWire(type),
         if (displayName != null && displayName.trim().isNotEmpty)
@@ -134,9 +140,10 @@ class PlatformApi {
   Future<void> renameWorkspace(String workspaceId, String name) =>
       _request('PATCH', '/workspaces/$workspaceId', {'name': name});
 
-  Future<List<WorkspaceMemberInfo>> members(String workspaceId, {String? role}) async =>
-      _list(await _request(
-              'GET', '/workspaces/$workspaceId/members${role == null ? '' : '?role=$role'}'))
+  Future<List<WorkspaceMemberInfo>> members(String workspaceId,
+          {String? role}) async =>
+      _list(await _request('GET',
+              '/workspaces/$workspaceId/members${role == null ? '' : '?role=$role'}'))
           .map(WorkspaceMemberInfo.fromJson)
           .toList();
 
@@ -146,8 +153,11 @@ class PlatformApi {
   // --------------------------------------------------------- invitations
 
   Future<InvitationInfo> invite(String workspaceId,
-          {required String email, required String role, String? trainerMemberId}) async =>
-      InvitationInfo.fromJson(_map(await _request('POST', '/workspaces/$workspaceId/invitations', {
+          {required String email,
+          required String role,
+          String? trainerMemberId}) async =>
+      InvitationInfo.fromJson(
+          _map(await _request('POST', '/workspaces/$workspaceId/invitations', {
         'email': email.trim(),
         'role': role,
         if (trainerMemberId != null) 'trainer_member_id': trainerMemberId,
@@ -159,7 +169,8 @@ class PlatformApi {
           .toList();
 
   Future<void> revokeInvitation(String workspaceId, String invitationId) =>
-      _request('POST', '/workspaces/$workspaceId/invitations/$invitationId/revoke');
+      _request(
+          'POST', '/workspaces/$workspaceId/invitations/$invitationId/revoke');
 
   Future<List<InvitationInfo>> myInvitations() async =>
       _list(await _request('GET', '/me/invitations'))
@@ -174,8 +185,10 @@ class PlatformApi {
 
   // ------------------------------------------ trainer-client relationships
 
-  Future<ConnectionRequestInfo> requestConnection(String trainerCode, {String message = ''}) async =>
-      ConnectionRequestInfo.fromJson(_map(await _request('POST', '/connections', {
+  Future<ConnectionRequestInfo> requestConnection(String trainerCode,
+          {String message = ''}) async =>
+      ConnectionRequestInfo.fromJson(
+          _map(await _request('POST', '/connections', {
         'trainer_code': trainerCode.trim(),
         'message': message.trim(),
       })));
@@ -189,14 +202,19 @@ class PlatformApi {
       _request('POST', '/me/connections/$requestId/cancel');
 
   Future<List<CoachingInfo>> myCoaching() async =>
-      _list(await _request('GET', '/me/coaching')).map(CoachingInfo.fromJson).toList();
+      _list(await _request('GET', '/me/coaching'))
+          .map(CoachingInfo.fromJson)
+          .toList();
 
-  Future<List<ConnectionRequestInfo>> workspaceRequests(String workspaceId) async =>
-      _list(await _request('GET', '/workspaces/$workspaceId/connection-requests'))
+  Future<List<ConnectionRequestInfo>> workspaceRequests(
+          String workspaceId) async =>
+      _list(await _request(
+              'GET', '/workspaces/$workspaceId/connection-requests'))
           .map(ConnectionRequestInfo.fromJson)
           .toList();
 
-  Future<void> decideRequest(String workspaceId, String requestId, {required bool approve}) =>
+  Future<void> decideRequest(String workspaceId, String requestId,
+          {required bool approve}) =>
       _request('POST',
           '/workspaces/$workspaceId/connection-requests/$requestId/${approve ? 'approve' : 'decline'}');
 
@@ -205,14 +223,27 @@ class PlatformApi {
           .map(ClientInfo.fromJson)
           .toList();
 
-  Future<void> setClientTrainer(String workspaceId, String clientMemberId, String? trainerMemberId) =>
-      _request('PUT', '/workspaces/$workspaceId/clients/$clientMemberId/trainer',
+  Future<void> setClientTrainer(
+          String workspaceId, String clientMemberId, String? trainerMemberId) =>
+      _request(
+          'PUT',
+          '/workspaces/$workspaceId/clients/$clientMemberId/trainer',
           {'trainer_member_id': trainerMemberId});
+
+  /// Client leaves a trainer's or gym's workspace.
+  Future<void> leaveWorkspace(String workspaceId) =>
+      _request('POST', '/me/workspaces/$workspaceId/leave');
+
+  /// Gym trainer stops coaching a client; the gym keeps the client.
+  Future<void> releaseClient(String workspaceId, String clientMemberId) =>
+      _request(
+          'POST', '/workspaces/$workspaceId/clients/$clientMemberId/release');
 
   // ------------------------------------------------------------ dashboards
 
   Future<DashboardInfo> dashboard(String workspaceId) async =>
-      DashboardInfo.fromJson(_map(await _request('GET', '/workspaces/$workspaceId/dashboard')));
+      DashboardInfo.fromJson(
+          _map(await _request('GET', '/workspaces/$workspaceId/dashboard')));
 
   void dispose() => _client.close();
 }

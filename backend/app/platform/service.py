@@ -267,8 +267,32 @@ def remove_member(db: Session, ctx: WorkspaceContext, actor: User, member_id: st
     end_assignments_for(db, member)
     cancel_open_requests_for(db, member)
     revoke_invitations_from(db, ctx.workspace.id, member)
+    if member.role == "client":
+        close_client_links(db, member)
     audit(db, actor, "member.removed", "workspace_member", member.id, ctx.workspace.id,
           role=member.role)
+
+
+def close_client_links(db: Session, member: WorkspaceMember) -> None:
+    """A client who leaves or is removed must not be pulled back in by an
+    earlier request or invitation that is still open."""
+    end_assignments_for(db, member)
+    now = utcnow()
+    for request in db.scalars(select(ConnectionRequest).where(
+        ConnectionRequest.workspace_id == member.workspace_id,
+        ConnectionRequest.client_user_id == member.user_id,
+        ConnectionRequest.status == "pending",
+    )):
+        request.status = "cancelled"
+        request.decided_at = now
+    for invitation in db.scalars(select(Invitation).where(
+        Invitation.workspace_id == member.workspace_id,
+        Invitation.email == member.user.email,
+        Invitation.role == "client",
+        Invitation.status == "pending",
+    )):
+        invitation.status = "revoked"
+        invitation.responded_at = now
 
 
 def revoke_invitations_from(db: Session, workspace_id: str, member: WorkspaceMember) -> None:
@@ -645,6 +669,8 @@ ACTIVITY_TEXT = {
     "client.assigned": "{actor} assigned a client to {trainer}",
     "client.unassigned": "{actor} unassigned a client",
     "member.removed": "{actor} removed a {role}",
+    "client.left": "{actor} left",
+    "client.released": "{actor} released a client",
 }
 
 
@@ -733,3 +759,37 @@ def dashboard(db: Session, ctx: WorkspaceContext) -> dict:
             for a in mine[:5]
         ],
     }
+
+
+# ------------------------------------------------ disconnecting clients
+
+
+def leave_workspace(db: Session, user: User, workspace_id: str) -> None:
+    """A client leaves a trainer's or gym's workspace on their own."""
+    member = _active_client_member(db, workspace_id, user.id)
+    if member is None:
+        raise errors.not_found("You are not a client of this workspace.")
+    member.status = "removed"
+    member.removed_at = utcnow()
+    close_client_links(db, member)
+    audit(db, user, "client.left", "workspace_member", member.id, workspace_id)
+
+
+def release_client(db: Session, ctx: WorkspaceContext, actor: User,
+                   client_member_id: str) -> WorkspaceMember:
+    """A gym trainer stops coaching a client; the client stays in the gym
+    without a trainer so an owner or manager can reassign them."""
+    if ctx.workspace.type != "gym":
+        raise errors.forbidden("In your own workspace, remove the client instead.")
+    require(ctx, "clients.release")
+    trainer = ctx.member("trainer")
+    client = db.get(WorkspaceMember, client_member_id)
+    current = current_trainer_of(db, client_member_id) if client else None
+    if (client is None or client.workspace_id != ctx.workspace.id or client.role != "client"
+            or client.status != "active" or current is None
+            or current.trainer_member_id != trainer.id):
+        raise errors.not_found("Client not found.")
+    current.ended_at = utcnow()
+    audit(db, actor, "client.released", "trainer_client_assignment", current.id,
+          ctx.workspace.id, trainer_member_id=trainer.id)
+    return client

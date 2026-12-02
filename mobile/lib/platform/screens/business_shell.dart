@@ -27,7 +27,8 @@ class BusinessShell extends ConsumerStatefulWidget {
   final String workspaceId;
   final HomeKind kind;
 
-  const BusinessShell({super.key, required this.workspaceId, required this.kind});
+  const BusinessShell(
+      {super.key, required this.workspaceId, required this.kind});
 
   @override
   ConsumerState<BusinessShell> createState() => _BusinessShellState();
@@ -45,20 +46,30 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
         .firstOrNull
         ?.trainerCode;
     return [
-      _Tab('Dashboard', Icons.space_dashboard_outlined,
+      _Tab(
+          'Dashboard',
+          Icons.space_dashboard_outlined,
           (_) => WorkspaceDashboardScreen(
                 workspaceId: widget.workspaceId,
                 onOpenTab: (label) => _openTab(me, label),
               )),
-      _Tab('Clients', Icons.people_alt_outlined,
+      _Tab(
+          'Clients',
+          Icons.people_alt_outlined,
           (_) => ClientsScreen(
                 workspaceId: widget.workspaceId,
                 canAssign: isGymAdmin,
+                isGym:
+                    me.rolesIn(widget.workspaceId).firstOrNull?.isGym ?? false,
                 trainerCode: trainerCode,
               )),
       if (isGymAdmin)
-        _Tab('Team', Icons.groups_outlined,
-            (_) => TeamScreen(workspaceId: widget.workspaceId, isOwner: roles.contains('owner'))),
+        _Tab(
+            'Team',
+            Icons.groups_outlined,
+            (_) => TeamScreen(
+                workspaceId: widget.workspaceId,
+                isOwner: roles.contains('owner'))),
       _Tab('Workspace', Icons.tune,
           (_) => WorkspaceSettingsScreen(workspaceId: widget.workspaceId)),
     ];
@@ -72,7 +83,8 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
   @override
   void didUpdateWidget(covariant BusinessShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.workspaceId != widget.workspaceId || oldWidget.kind != widget.kind) {
+    if (oldWidget.workspaceId != widget.workspaceId ||
+        oldWidget.kind != widget.kind) {
       _index = 0;
     }
   }
@@ -120,7 +132,8 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
                 onDestinationSelected: (i) => setState(() => _index = i),
                 destinations: [
                   for (final tab in tabs)
-                    NavigationDestination(icon: Icon(tab.icon), label: tab.label),
+                    NavigationDestination(
+                        icon: Icon(tab.icon), label: tab.label),
                 ],
               ),
       ),
@@ -152,8 +165,10 @@ class PlatformDrawer extends ConsumerWidget {
               children: [
                 const FcBrandMark(size: 52),
                 const SizedBox(height: 16),
-                Text(me.user.displayName, style: Theme.of(context).textTheme.titleLarge),
-                Text(me.user.email, style: Theme.of(context).textTheme.bodySmall),
+                Text(me.user.displayName,
+                    style: Theme.of(context).textTheme.titleLarge),
+                Text(me.user.email,
+                    style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
           ),
@@ -185,17 +200,26 @@ List<Widget> platformDrawerItems(
           (me.workspaces.isNotEmpty && currentWorkspaceId == null)) ...[
         const Padding(
           padding: EdgeInsets.fromLTRB(28, 8, 16, 8),
-          child: Text('Workspaces', style: TextStyle(color: FitCoachColors.textMuted)),
+          child: Text('Workspaces',
+              style: TextStyle(color: FitCoachColors.textMuted)),
         ),
         for (final w in me.workspaces)
           ListTile(
-            leading: Icon(w.isGym ? Icons.store_mall_directory_outlined : Icons.person_pin_outlined),
-            title: Text(w.workspaceName, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(me.rolesIn(w.workspaceId).map((m) => roleLabel(m.role)).join(', ')),
+            leading: Icon(w.isGym
+                ? Icons.store_mall_directory_outlined
+                : Icons.person_pin_outlined),
+            title: Text(w.workspaceName,
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(me
+                .rolesIn(w.workspaceId)
+                .map((m) => roleLabel(m.role))
+                .join(', ')),
             selected: w.workspaceId == currentWorkspaceId,
             onTap: () {
               Navigator.pop(context);
-              ref.read(selectedWorkspaceProvider.notifier).select(w.workspaceId);
+              ref
+                  .read(selectedWorkspaceProvider.notifier)
+                  .select(w.workspaceId);
             },
           ),
       ],

@@ -316,3 +316,23 @@ def put_client_trainer(client_member_id: str, body: AssignmentUpdate,
 def get_dashboard(ctx: WorkspaceContext = Depends(workspace_context),
                   db: Session = Depends(get_db)):
     return service.dashboard(db, ctx)
+
+
+# ------------------------------------------------ disconnecting clients
+
+
+@router.post("/me/workspaces/{workspace_id}/leave", status_code=204)
+def post_leave_workspace(workspace_id: str, user: User = Depends(current_user),
+                         db: Session = Depends(get_db)):
+    service.leave_workspace(db, user, workspace_id)
+    return Response(status_code=204)
+
+
+@router.post("/workspaces/{workspace_id}/clients/{client_member_id}/release",
+             response_model=ClientOut)
+def post_release_client(client_member_id: str,
+                        ctx: WorkspaceContext = Depends(workspace_context),
+                        user: User = Depends(current_user), db: Session = Depends(get_db)):
+    client = service.release_client(db, ctx, user, client_member_id)
+    db.flush()
+    return _client_out(client, None)
