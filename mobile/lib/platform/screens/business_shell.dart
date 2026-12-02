@@ -7,9 +7,11 @@ import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
 import 'clients_screen.dart';
+import 'client_booking_screens.dart';
 import 'my_coaching_screen.dart';
 import 'onboarding_screens.dart';
 import 'platform_ui.dart';
+import 'schedule_screen.dart';
 import 'team_screen.dart';
 import 'workspace_dashboard_screen.dart';
 import 'workspace_settings_screen.dart';
@@ -52,6 +54,18 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
           (_) => WorkspaceDashboardScreen(
                 workspaceId: widget.workspaceId,
                 onOpenTab: (label) => _openTab(me, label),
+              )),
+      _Tab(
+          'Schedule',
+          Icons.calendar_month_outlined,
+          (_) => ScheduleScreen(
+                workspaceId: widget.workspaceId,
+                isAdmin: isGymAdmin,
+                ownTrainerMemberId: me
+                    .rolesIn(widget.workspaceId)
+                    .where((m) => m.role == 'trainer')
+                    .firstOrNull
+                    ?.memberId,
               )),
       _Tab(
           'Clients',
@@ -223,6 +237,18 @@ List<Widget> platformDrawerItems(
             },
           ),
       ],
+      if (me.memberships.any((m) => m.role == 'client'))
+        ListTile(
+          leading: const Icon(Icons.event_available_outlined),
+          title: const Text('My sessions'),
+          subtitle: const Text('Book and manage appointments'),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const MyAppointmentsScreen(),
+            ));
+          },
+        ),
       ListTile(
         leading: const Icon(Icons.sports_gymnastics),
         title: const Text('My coaching'),

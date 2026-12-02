@@ -14,6 +14,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -30,6 +31,10 @@ MEMBER_STATUSES = ("active", "removed")
 INVITE_ROLES = ("manager", "trainer", "client")
 INVITE_STATUSES = ("pending", "accepted", "declined", "revoked")
 REQUEST_STATUSES = ("pending", "approved", "declined", "cancelled")
+APPOINTMENT_STATUSES = ("pending", "confirmed", "completed", "cancelled", "rejected", "rescheduled")
+# Statuses that hold the trainer's time and block other bookings.
+ACTIVE_APPOINTMENT_STATUSES = ("pending", "confirmed")
+CHANGE_REQUESTS = ("cancel", "reschedule")
 
 
 def new_id() -> str:
@@ -81,6 +86,8 @@ class Workspace(Base):
     name: Mapped[str] = mapped_column(String(120))
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kuala_Lumpur")
     status: Mapped[str] = mapped_column(String(16), default="active")
+    # Gym setting: clients may book any trainer, not only their assigned one.
+    allow_any_trainer_booking: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -192,4 +199,126 @@ class AuditLog(Base):
     entity: Mapped[str] = mapped_column(String(64))
     entity_id: Mapped[str] = mapped_column(String(36))
     details: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ------------------------------------------------------------- scheduling
+
+
+class TrainerSchedule(Base):
+    """Booking settings per trainer. Also the row locked to serialise
+    bookings for one trainer, so concurrent requests cannot double-book."""
+
+    __tablename__ = "trainer_schedules"
+    __table_args__ = (
+        CheckConstraint("slot_minutes BETWEEN 5 AND 240", name="ck_schedule_slot"),
+        CheckConstraint("min_notice_minutes BETWEEN 0 AND 20160", name="ck_schedule_notice"),
+        CheckConstraint("max_days_ahead BETWEEN 1 AND 365", name="ck_schedule_window"),
+    )
+
+    trainer_member_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_members.id"), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    slot_minutes: Mapped[int] = mapped_column(Integer, default=30)
+    durations: Mapped[list] = mapped_column(JSON, default=lambda: [60])
+    min_notice_minutes: Mapped[int] = mapped_column(Integer, default=120)
+    max_days_ahead: Mapped[int] = mapped_column(Integer, default=60)
+    lock_version: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class AvailabilityRule(Base):
+    """Weekly working hours in the workspace's local time. Weekdays with no
+    rule are rest days. Minutes are counted from local midnight."""
+
+    __tablename__ = "availability_rules"
+    __table_args__ = (
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="ck_rule_weekday"),
+        CheckConstraint("start_minute >= 0 AND end_minute <= 1440 AND start_minute < end_minute",
+                        name="ck_rule_range"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    trainer_member_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_members.id"), index=True)
+    weekday: Mapped[int] = mapped_column(Integer)  # Monday = 0
+    start_minute: Mapped[int] = mapped_column(Integer)
+    end_minute: Mapped[int] = mapped_column(Integer)
+
+
+class AvailabilityBlock(Base):
+    """Unavailable period (leave, holiday, personal time), stored in UTC."""
+
+    __tablename__ = "availability_blocks"
+    __table_args__ = (
+        CheckConstraint("starts_at < ends_at", name="ck_block_range"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    trainer_member_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_members.id"), index=True)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Appointment(Base):
+    __tablename__ = "appointments"
+    __table_args__ = (
+        CheckConstraint(_in("status", APPOINTMENT_STATUSES), name="ck_appointments_status"),
+        CheckConstraint(
+            f"change_request IS NULL OR {_in('change_request', CHANGE_REQUESTS)}",
+            name="ck_appointments_change_request"),
+        CheckConstraint("starts_at < ends_at", name="ck_appointments_range"),
+        Index("ix_appointments_trainer_start", "trainer_member_id", "starts_at"),
+        Index("ix_appointments_client_start", "client_member_id", "starts_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    trainer_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"))
+    client_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16))
+    created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    client_note: Mapped[str] = mapped_column(Text, default="")
+    # Visible to the trainer and gym staff only.
+    trainer_notes: Mapped[str] = mapped_column(Text, default="")
+    # A client's open request to cancel or move a confirmed appointment.
+    change_request: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    requested_starts_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    requested_ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    change_reason: Mapped[str] = mapped_column(Text, default="")
+    rescheduled_from_id: Mapped[str | None] = mapped_column(
+        ForeignKey("appointments.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    workspace: Mapped[Workspace] = relationship()
+    trainer: Mapped[WorkspaceMember] = relationship(foreign_keys=[trainer_member_id])
+    client: Mapped[WorkspaceMember] = relationship(foreign_keys=[client_member_id])
+
+
+class AppointmentEvent(Base):
+    """Status history: every change to an appointment, who made it and why."""
+
+    __tablename__ = "appointment_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    appointment_id: Mapped[str] = mapped_column(ForeignKey("appointments.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"))
+    actor_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    action: Mapped[str] = mapped_column(String(32))
+    from_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

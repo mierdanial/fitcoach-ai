@@ -16,6 +16,7 @@ from ..models import (
     ConnectionRequest,
     Invitation,
     TrainerClientAssignment,
+    TrainerSchedule,
     User,
     Workspace,
     WorkspaceMember,
@@ -180,6 +181,11 @@ def add_member(db: Session, workspace: Workspace, user: User, role: str) -> Work
     if role == "trainer" and not member.trainer_code:
         member.trainer_code = new_trainer_code(db)
     db.flush()
+    if role == "trainer" and db.get(TrainerSchedule, member.id) is None:
+        # Default booking settings; nothing is bookable until hours are set.
+        db.add(TrainerSchedule(trainer_member_id=member.id, workspace_id=workspace.id,
+                               durations=[60]))
+        db.flush()
     return member
 
 
@@ -269,6 +275,9 @@ def remove_member(db: Session, ctx: WorkspaceContext, actor: User, member_id: st
     revoke_invitations_from(db, ctx.workspace.id, member)
     if member.role == "client":
         close_client_links(db, member)
+    if member.role in ("client", "trainer"):
+        from .scheduling import cancel_future_for
+        cancel_future_for(db, actor, member, reason=f"{member.role.title()} removed from workspace.")
     audit(db, actor, "member.removed", "workspace_member", member.id, ctx.workspace.id,
           role=member.role)
 
@@ -717,6 +726,22 @@ def dashboard(db: Session, ctx: WorkspaceContext) -> dict:
     clients = [m for m in members if m.role == "client"]
     assigned_ids = {a.client_member_id for a in assignments}
     base = {"workspace_name": workspace.name, "workspace_type": workspace.type}
+    from ..models import Appointment
+    now = utcnow()
+    bookings = list(db.scalars(select(Appointment).where(
+        Appointment.workspace_id == workspace.id,
+        Appointment.status.in_(("pending", "confirmed")),
+        Appointment.ends_at > now)))
+
+    def booking_counts(trainer_id: str | None) -> dict:
+        mine = [b for b in bookings if trainer_id is None or b.trainer_member_id == trainer_id]
+        week = now + timedelta(days=7)
+        return {
+            "upcoming_sessions_7d": sum(1 for b in mine if b.status == "confirmed"
+                                        and as_utc(b.starts_at) < week),
+            "pending_bookings": sum(1 for b in mine if b.status == "pending"
+                                    or b.change_request is not None),
+        }
 
     if ctx.can("dashboard.business") and workspace.type == "gym":
         trainers = [m for m in members if m.role == "trainer"]
@@ -738,6 +763,7 @@ def dashboard(db: Session, ctx: WorkspaceContext) -> dict:
                     "pending_requests": sum(1 for r in pending if r.trainer_member_id == t.id),
                 } for t in trainers), key=lambda row: (-row["clients"], row["name"])),
             "activity": [{"text": t, "at": at} for t, at in _activity(db, workspace.id)],
+            **booking_counts(None),
         }
 
     trainer = ctx.member("trainer")
@@ -758,6 +784,7 @@ def dashboard(db: Session, ctx: WorkspaceContext) -> dict:
              "since": a.started_at}
             for a in mine[:5]
         ],
+        **booking_counts(trainer.id),
     }
 
 
@@ -772,6 +799,8 @@ def leave_workspace(db: Session, user: User, workspace_id: str) -> None:
     member.status = "removed"
     member.removed_at = utcnow()
     close_client_links(db, member)
+    from .scheduling import cancel_future_for
+    cancel_future_for(db, user, member, reason="Client left the workspace.")
     audit(db, user, "client.left", "workspace_member", member.id, workspace_id)
 
 
@@ -790,6 +819,9 @@ def release_client(db: Session, ctx: WorkspaceContext, actor: User,
             or current.trainer_member_id != trainer.id):
         raise errors.not_found("Client not found.")
     current.ended_at = utcnow()
+    from .scheduling import cancel_future_for
+    cancel_future_for(db, actor, client, trainer_member_id=trainer.id,
+                      reason="Trainer released the client.")
     audit(db, actor, "client.released", "trainer_client_assignment", current.id,
           ctx.workspace.id, trainer_member_id=trainer.id)
     return client

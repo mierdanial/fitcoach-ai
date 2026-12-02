@@ -142,6 +142,7 @@ class WorkspaceOut(BaseModel):
     timezone: str
     status: str
     my_roles: list[str]
+    allow_any_trainer_booking: bool = False
 
 
 class MemberOut(BaseModel):
@@ -243,3 +244,205 @@ class DashboardOut(BaseModel):
     # Trainer view (independent and gym trainers)
     trainer_code: str | None = None
     recent_clients: list[RecentClientOut] = []
+    # Scheduling: confirmed sessions in the next 7 days, and requests to answer
+    upcoming_sessions_7d: int = 0
+    pending_bookings: int = 0
+
+
+# ------------------------------------------------------------ scheduling
+
+from datetime import date as _date  # noqa: E402
+
+
+def _hhmm(value: str) -> int:
+    """'09:30' -> 570 minutes after midnight. '24:00' is allowed as an end."""
+    try:
+        hours, minutes = value.split(":")
+        total = int(hours) * 60 + int(minutes)
+    except (ValueError, AttributeError):
+        raise ValueError("use HH:MM, e.g. 09:00")
+    if not (0 <= int(minutes) < 60) or not (0 <= total <= 1440):
+        raise ValueError("use HH:MM between 00:00 and 24:00")
+    return total
+
+
+def minutes_to_hhmm(total: int) -> str:
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+class WeeklyWindow(Strict):
+    weekday: int = Field(ge=0, le=6)  # Monday = 0
+    start: str
+    end: str
+
+    @property
+    def start_minute(self) -> int:
+        return _hhmm(self.start)
+
+    @property
+    def end_minute(self) -> int:
+        return _hhmm(self.end)
+
+    @field_validator("start", "end")
+    @classmethod
+    def _valid(cls, value: str) -> str:
+        _hhmm(value)
+        return value
+
+    def model_post_init(self, _context) -> None:
+        if self.start_minute >= self.end_minute:
+            raise ValueError("end must be after start")
+
+
+class AvailabilityUpdate(Strict):
+    slot_minutes: int = Field(ge=5, le=240)
+    durations: list[int] = Field(min_length=1, max_length=6)
+    min_notice_minutes: int = Field(ge=0, le=20160)
+    max_days_ahead: int = Field(ge=1, le=365)
+    weekly: list[WeeklyWindow] = Field(max_length=50)
+
+    @field_validator("durations")
+    @classmethod
+    def _durations(cls, values: list[int]) -> list[int]:
+        for value in values:
+            if not (15 <= value <= 240) or value % 5:
+                raise ValueError("session lengths are 15 to 240 minutes, in steps of 5")
+        return values
+
+    def model_post_init(self, _context) -> None:
+        by_day: dict[int, list[WeeklyWindow]] = {}
+        for window in self.weekly:
+            by_day.setdefault(window.weekday, []).append(window)
+        for windows in by_day.values():
+            windows.sort(key=lambda w: w.start_minute)
+            for earlier, later in zip(windows, windows[1:]):
+                if later.start_minute < earlier.end_minute:
+                    raise ValueError("working hours on the same day must not overlap")
+
+
+class BlockCreate(Strict):
+    start_date: _date
+    end_date: _date | None = None
+    # Optional part-day block on a single date.
+    start_time: str | None = None
+    end_time: str | None = None
+    reason: str = Field(default="", max_length=200)
+
+    def model_post_init(self, _context) -> None:
+        end = self.end_date or self.start_date
+        if end < self.start_date:
+            raise ValueError("end date must not be before start date")
+        if (end - self.start_date).days > 366:
+            raise ValueError("block at most one year at a time")
+        if (self.start_time is None) != (self.end_time is None):
+            raise ValueError("give both start and end times, or neither")
+        if self.start_time is not None:
+            if end != self.start_date:
+                raise ValueError("part-day blocks cover a single date")
+            if _hhmm(self.start_time) >= _hhmm(self.end_time):
+                raise ValueError("end time must be after start time")
+
+
+class BlockOut(BaseModel):
+    id: str
+    starts_at: datetime
+    ends_at: datetime
+    local_start: datetime
+    local_end: datetime
+    reason: str
+
+
+class AvailabilityOut(BaseModel):
+    trainer_member_id: str
+    trainer_name: str
+    timezone: str
+    slot_minutes: int
+    durations: list[int]
+    min_notice_minutes: int
+    max_days_ahead: int
+    weekly: list[dict]
+    blocks: list[BlockOut]
+    affected_bookings: int = 0
+
+
+class SlotOut(BaseModel):
+    starts_at: datetime
+    ends_at: datetime
+    local_start: datetime
+    local_end: datetime
+
+
+class BookableTrainerOut(BaseModel):
+    member_id: str
+    name: str
+    durations: list[int]
+    timezone: str
+
+
+class AppointmentCreate(Strict):
+    trainer_member_id: str
+    # Set when a trainer or gym staff books on a client's behalf.
+    client_member_id: str | None = None
+    starts_at: datetime
+    duration_minutes: int
+    note: str = Field(default="", max_length=500)
+
+
+class RescheduleBody(Strict):
+    starts_at: datetime
+    duration_minutes: int
+    reason: str = Field(default="", max_length=500)
+
+
+class ReasonBody(Strict):
+    reason: str = Field(default="", max_length=500)
+
+
+class RespondBody(Strict):
+    accept: bool
+    note: str = Field(default="", max_length=500)
+
+
+class NotesBody(Strict):
+    notes: str = Field(max_length=2000)
+
+
+class BookingSettingUpdate(Strict):
+    allow_any_trainer_booking: bool
+
+
+class AppointmentEventOut(BaseModel):
+    action: str
+    from_status: str | None
+    to_status: str
+    note: str
+    actor_name: str
+    at: datetime
+
+
+class AppointmentOut(BaseModel):
+    id: str
+    workspace_id: str
+    workspace_name: str
+    timezone: str
+    trainer_member_id: str
+    trainer_name: str
+    client_member_id: str
+    client_name: str
+    starts_at: datetime
+    ends_at: datetime
+    local_start: datetime
+    local_end: datetime
+    duration_minutes: int
+    status: str
+    client_note: str
+    # Private to the trainer and gym staff; None for clients.
+    trainer_notes: str | None
+    change_request: str | None
+    requested_local_start: datetime | None
+    requested_local_end: datetime | None
+    change_reason: str
+    rescheduled_from_id: str | None
+    can_manage: bool
+    created_at: datetime
+    history: list[AppointmentEventOut] = []

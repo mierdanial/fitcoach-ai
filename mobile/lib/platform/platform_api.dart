@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/network/api_client.dart';
 import 'platform_models.dart';
+import 'scheduling_models.dart';
 
 /// Error from the platform API, with the server's machine-readable code.
 class PlatformApiException implements Exception {
@@ -137,6 +138,10 @@ class PlatformApi {
   Future<void> createWorkspace({required String type, required String name}) =>
       _request('POST', '/workspaces', {'type': type, 'name': name});
 
+  /// Whether clients may book any trainer (gyms).
+  Future<bool> allowsAnyTrainer(String workspaceId) async =>
+      (_map(await _request('GET', '/workspaces/$workspaceId'))['allow_any_trainer_booking']) == true;
+
   Future<void> renameWorkspace(String workspaceId, String name) =>
       _request('PATCH', '/workspaces/$workspaceId', {'name': name});
 
@@ -238,6 +243,110 @@ class PlatformApi {
   Future<void> releaseClient(String workspaceId, String clientMemberId) =>
       _request(
           'POST', '/workspaces/$workspaceId/clients/$clientMemberId/release');
+
+  // ------------------------------------------------------------ scheduling
+
+  String _trainer(String ws, String trainer) => '/workspaces/$ws/trainers/$trainer';
+
+  Future<AvailabilityInfo> availability(String ws, String trainer) async =>
+      AvailabilityInfo.fromJson(_map(await _request('GET', '${_trainer(ws, trainer)}/availability')));
+
+  Future<AvailabilityInfo> saveAvailability(String ws, String trainer,
+          {required int slotMinutes,
+          required List<int> durations,
+          required int minNoticeMinutes,
+          required int maxDaysAhead,
+          required List<WeeklyWindowInfo> weekly}) async =>
+      AvailabilityInfo.fromJson(_map(await _request('PUT', '${_trainer(ws, trainer)}/availability', {
+        'slot_minutes': slotMinutes,
+        'durations': durations,
+        'min_notice_minutes': minNoticeMinutes,
+        'max_days_ahead': maxDaysAhead,
+        'weekly': [for (final w in weekly) w.toJson()],
+      })));
+
+  Future<AvailabilityInfo> addBlock(String ws, String trainer,
+          {required DateTime startDate, DateTime? endDate, String? startTime, String? endTime, String reason = ''}) async =>
+      AvailabilityInfo.fromJson(_map(await _request('POST', '${_trainer(ws, trainer)}/blocks', {
+        'start_date': isoDate(startDate),
+        if (endDate != null) 'end_date': isoDate(endDate),
+        if (startTime != null) 'start_time': startTime,
+        if (endTime != null) 'end_time': endTime,
+        'reason': reason,
+      })));
+
+  Future<AvailabilityInfo> deleteBlock(String ws, String trainer, String blockId) async =>
+      AvailabilityInfo.fromJson(
+          _map(await _request('DELETE', '${_trainer(ws, trainer)}/blocks/$blockId')));
+
+  Future<List<SlotInfo>> slots(String ws, String trainer,
+          {required DateTime from, required DateTime to, required int duration}) async =>
+      _list(await _request('GET',
+              '${_trainer(ws, trainer)}/slots?from=${isoDate(from)}&to=${isoDate(to)}&duration=$duration'))
+          .map(SlotInfo.fromJson)
+          .toList();
+
+  Future<List<BookableTrainer>> bookableTrainers(String ws) async =>
+      _list(await _request('GET', '/workspaces/$ws/bookable-trainers'))
+          .map(BookableTrainer.fromJson)
+          .toList();
+
+  Future<void> setBookingSetting(String ws, bool allowAnyTrainer) =>
+      _request('PATCH', '/workspaces/$ws/booking-settings', {'allow_any_trainer_booking': allowAnyTrainer});
+
+  Future<AppointmentInfo> book(String ws,
+          {required String trainerMemberId,
+          String? clientMemberId,
+          required String startsAt,
+          required int durationMinutes,
+          String note = ''}) async =>
+      AppointmentInfo.fromJson(_map(await _request('POST', '/workspaces/$ws/appointments', {
+        'trainer_member_id': trainerMemberId,
+        if (clientMemberId != null) 'client_member_id': clientMemberId,
+        'starts_at': startsAt,
+        'duration_minutes': durationMinutes,
+        'note': note,
+      })));
+
+  /// [from]/[to] are UTC instants bounding the view (with a margin).
+  Future<List<AppointmentInfo>> appointments(String ws,
+      {required DateTime from, required DateTime to, String? trainerMemberId}) async {
+    final query = 'from=${Uri.encodeQueryComponent(from.toUtc().toIso8601String())}'
+        '&to=${Uri.encodeQueryComponent(to.toUtc().toIso8601String())}'
+        '${trainerMemberId == null ? '' : '&trainer_member_id=$trainerMemberId'}';
+    return _list(await _request('GET', '/workspaces/$ws/appointments?$query'))
+        .map(AppointmentInfo.fromJson)
+        .toList();
+  }
+
+  Future<AppointmentInfo> appointment(String ws, String id) async =>
+      AppointmentInfo.fromJson(_map(await _request('GET', '/workspaces/$ws/appointments/$id')));
+
+  Future<AppointmentInfo> appointmentAction(String ws, String id, String action,
+          {String reason = ''}) async =>
+      AppointmentInfo.fromJson(_map(await _request(
+          'POST', '/workspaces/$ws/appointments/$id/$action', {'reason': reason})));
+
+  Future<AppointmentInfo> reschedule(String ws, String id,
+          {required String startsAt, required int durationMinutes, String reason = ''}) async =>
+      AppointmentInfo.fromJson(_map(await _request('POST', '/workspaces/$ws/appointments/$id/reschedule', {
+        'starts_at': startsAt,
+        'duration_minutes': durationMinutes,
+        'reason': reason,
+      })));
+
+  Future<AppointmentInfo> respondToChange(String ws, String id, {required bool accept, String note = ''}) async =>
+      AppointmentInfo.fromJson(_map(await _request(
+          'POST', '/workspaces/$ws/appointments/$id/respond', {'accept': accept, 'note': note})));
+
+  Future<AppointmentInfo> saveNotes(String ws, String id, String notes) async =>
+      AppointmentInfo.fromJson(
+          _map(await _request('PUT', '/workspaces/$ws/appointments/$id/notes', {'notes': notes})));
+
+  Future<List<AppointmentInfo>> myAppointments({bool upcoming = true}) async =>
+      _list(await _request('GET', '/me/appointments?upcoming=$upcoming'))
+          .map(AppointmentInfo.fromJson)
+          .toList();
 
   // ------------------------------------------------------------ dashboards
 

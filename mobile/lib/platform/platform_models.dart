@@ -376,6 +376,8 @@ class DashboardInfo {
   final List<ActivityItem> activity;
   final String? trainerCode;
   final List<RecentClient> recentClients;
+  final int upcomingSessions7d;
+  final int pendingBookings;
 
   const DashboardInfo({
     required this.isBusiness,
@@ -392,6 +394,8 @@ class DashboardInfo {
     this.activity = const [],
     this.trainerCode,
     this.recentClients = const [],
+    this.upcomingSessions7d = 0,
+    this.pendingBookings = 0,
   });
 
   factory DashboardInfo.fromJson(Map<String, dynamic> json) {
@@ -421,6 +425,8 @@ class DashboardInfo {
       recentClients: [
         for (final r in rows('recent_clients')) RecentClient(_str(r['name']), _date(r['since'])),
       ],
+      upcomingSessions7d: n('upcoming_sessions_7d'),
+      pendingBookings: n('pending_bookings'),
     );
   }
 }

@@ -7,6 +7,7 @@ import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
+import 'availability_screen.dart';
 import 'platform_ui.dart';
 
 /// Workspace details, the user's roles here, and the trainer's client code.
@@ -21,26 +22,8 @@ class WorkspaceSettingsScreen extends ConsumerStatefulWidget {
 
 class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScreen> {
   Future<void> _rename(String current) async {
-    final controller = TextEditingController(text: current);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Rename workspace'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 120,
-          decoration: const InputDecoration(labelText: 'Name'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text.trim()),
-              child: const Text('Save')),
-        ],
-      ),
-    );
-    controller.dispose();
+    final name = await promptText(context,
+        title: 'Rename workspace', label: 'Name', initial: current, confirm: 'Save', maxLength: 120, maxLines: 1);
     if (name == null || name.length < 2 || name == current || !mounted) return;
     final ok = await runGuarded(context, () async {
       await ref.read(platformApiProvider).renameWorkspace(widget.workspaceId, name);
@@ -93,6 +76,26 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
             ],
           ),
         ),
+        if (trainer != null) ...[
+          const SizedBox(height: 16),
+          FcCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.edit_calendar_outlined),
+              title: const Text('My availability'),
+              subtitle: const Text('Working hours, session lengths and days off'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => AvailabilityScreen(
+                    workspaceId: widget.workspaceId, trainerMemberId: trainer.memberId),
+              )),
+            ),
+          ),
+        ],
+        if (workspace.isGym && roles.any((m) => m.role == 'owner' || m.role == 'manager')) ...[
+          const SizedBox(height: 16),
+          _BookingSettingCard(workspaceId: widget.workspaceId),
+        ],
         if (trainer?.trainerCode != null) ...[
           const SizedBox(height: 16),
           TrainerCodeCard(code: trainer!.trainerCode!),
@@ -154,6 +157,47 @@ class TrainerCodeCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      );
+}
+
+
+/// Gym setting: clients book only their assigned trainer, or any trainer.
+class _BookingSettingCard extends ConsumerStatefulWidget {
+  final String workspaceId;
+  const _BookingSettingCard({required this.workspaceId});
+
+  @override
+  ConsumerState<_BookingSettingCard> createState() => _BookingSettingCardState();
+}
+
+class _BookingSettingCardState extends ConsumerState<_BookingSettingCard> {
+  bool? _value;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(platformApiProvider).allowsAnyTrainer(widget.workspaceId).then((v) {
+      if (mounted) setState(() => _value = v);
+    }, onError: (_) {});
+  }
+
+  Future<void> _set(bool value) async {
+    final before = _value;
+    setState(() => _value = value);
+    final ok = await runGuarded(
+        context, () => ref.read(platformApiProvider).setBookingSetting(widget.workspaceId, value));
+    if (!ok && mounted) setState(() => _value = before);
+  }
+
+  @override
+  Widget build(BuildContext context) => FcCard(
+        padding: EdgeInsets.zero,
+        child: SwitchListTile(
+          title: const Text('Clients can book any trainer'),
+          subtitle: const Text('When off, clients only book with their assigned trainer.'),
+          value: _value ?? false,
+          onChanged: _value == null ? null : _set,
         ),
       );
 }

@@ -83,8 +83,11 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
         Text('Here is ${d.workspaceName} today.',
             style: const TextStyle(color: FitCoachColors.textSecondary)),
         const SizedBox(height: 20),
-        if (d.pendingRequests > 0 || d.unassignedClients > 0) ...[
+        if (d.pendingRequests > 0 || d.unassignedClients > 0 || d.pendingBookings > 0) ...[
           _AttentionCard(items: [
+            if (d.pendingBookings > 0)
+              _Attention('${d.pendingBookings} booking${_s(d.pendingBookings)} to answer',
+                  'Open', () => widget.onOpenTab('Schedule')),
             if (d.unassignedClients > 0)
               _Attention('${d.unassignedClients} client${_s(d.unassignedClients)} without a trainer',
                   'Assign', () => widget.onOpenTab('Clients')),
@@ -99,7 +102,10 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
               caption: '+${d.newClients30d} in 30 days'),
           _Metric('Trainers', d.trainers, Icons.sports_gymnastics,
               caption: '${d.managers} manager${_s(d.managers)}'),
-          _Metric('Requests', d.pendingRequests, Icons.how_to_reg_outlined, caption: 'pending'),
+          _Metric('Sessions', d.upcomingSessions7d, Icons.event_available_outlined,
+              caption: 'next 7 days'),
+          _Metric('Bookings', d.pendingBookings, Icons.pending_actions, caption: 'to answer'),
+          _Metric('Requests', d.pendingRequests, Icons.how_to_reg_outlined, caption: 'to join'),
           _Metric('Invitations', d.pendingInvitations, Icons.mail_outline, caption: 'pending'),
         ]),
         const SizedBox(height: 20),
@@ -162,18 +168,23 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
           style: const TextStyle(color: FitCoachColors.textSecondary),
         ),
         const SizedBox(height: 20),
-        if (d.pendingRequests > 0) ...[
+        if (d.pendingRequests > 0 || d.pendingBookings > 0) ...[
           _AttentionCard(items: [
-            _Attention('${d.pendingRequests} client request${_s(d.pendingRequests)} to review',
-                'Review', () => widget.onOpenTab('Clients')),
+            if (d.pendingBookings > 0)
+              _Attention('${d.pendingBookings} booking${_s(d.pendingBookings)} to answer',
+                  'Open', () => widget.onOpenTab('Schedule')),
+            if (d.pendingRequests > 0)
+              _Attention('${d.pendingRequests} client request${_s(d.pendingRequests)} to review',
+                  'Review', () => widget.onOpenTab('Clients')),
           ]),
           const SizedBox(height: 16),
         ],
         _MetricGrid(metrics: [
           _Metric('My clients', d.clients, Icons.people_alt_outlined),
           _Metric('New', d.newClients30d, Icons.trending_up, caption: 'last 30 days'),
-          _Metric('Requests', d.pendingRequests, Icons.how_to_reg_outlined, caption: 'pending'),
-          _Metric('Invites sent', d.pendingInvitations, Icons.mail_outline, caption: 'pending'),
+          _Metric('Sessions', d.upcomingSessions7d, Icons.event_available_outlined,
+              caption: 'next 7 days'),
+          _Metric('Bookings', d.pendingBookings, Icons.pending_actions, caption: 'to answer'),
         ]),
         const SizedBox(height: 20),
         FcCard(

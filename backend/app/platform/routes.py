@@ -143,7 +143,8 @@ def post_workspace(body: WorkspaceCreate, user: User = Depends(current_user),
 def _workspace_out(ctx: WorkspaceContext) -> WorkspaceOut:
     w = ctx.workspace
     return WorkspaceOut(id=w.id, type=w.type, name=w.name, timezone=w.timezone,
-                        status=w.status, my_roles=sorted(ctx.roles))
+                        status=w.status, my_roles=sorted(ctx.roles),
+                        allow_any_trainer_booking=w.allow_any_trainer_booking)
 
 
 @router.get("/workspaces/{workspace_id}", response_model=WorkspaceOut)
@@ -336,3 +337,10 @@ def post_release_client(client_member_id: str,
     client = service.release_client(db, ctx, user, client_member_id)
     db.flush()
     return _client_out(client, None)
+
+
+# ------------------------------------------------------------ scheduling
+
+from .scheduling_routes import router as _scheduling_router  # noqa: E402
+
+router.include_router(_scheduling_router)

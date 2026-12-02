@@ -24,6 +24,8 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "clients.release": frozenset({"trainer"}),
     "requests.decide_any": frozenset({"owner", "manager"}),
     "dashboard.business": frozenset({"owner", "manager"}),
+    # View and manage every trainer's availability and appointments (gyms).
+    "schedule.manage_all": frozenset({"owner", "manager"}),
 }
 
 # Permissions that only make sense in a gym workspace (a solo workspace has

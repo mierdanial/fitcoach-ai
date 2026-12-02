@@ -29,6 +29,7 @@ class FakePlatformServer {
     routes['GET /workspaces/w1/dashboard'] = (_) => dashboardJson();
     routes['GET /me/coaching'] = (_) => [];
     routes['GET /me/connections'] = (_) => [];
+    routes['GET /me/appointments'] = (_) => [];
   }
 
   late final http.Client client = MockClient((request) async {

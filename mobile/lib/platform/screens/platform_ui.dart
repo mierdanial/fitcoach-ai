@@ -160,3 +160,80 @@ Future<bool> runGuarded(BuildContext context, Future<void> Function() action) as
     return false;
   }
 }
+
+/// Ask for a line or paragraph of text. Returns null if the user backs out.
+/// The dialog owns its text controller, so it is never used after disposal
+/// while the dialog animates closed.
+Future<String?> promptText(
+  BuildContext context, {
+  required String title,
+  String hint = '',
+  String label = '',
+  String initial = '',
+  String confirm = 'Confirm',
+  int maxLength = 500,
+  int maxLines = 3,
+}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _TextPromptDialog(
+        title: title,
+        hint: hint,
+        label: label,
+        initial: initial,
+        confirm: confirm,
+        maxLength: maxLength,
+        maxLines: maxLines,
+      ),
+    );
+
+class _TextPromptDialog extends StatefulWidget {
+  final String title, hint, label, initial, confirm;
+  final int maxLength, maxLines;
+
+  const _TextPromptDialog({
+    required this.title,
+    required this.hint,
+    required this.label,
+    required this.initial,
+    required this.confirm,
+    required this.maxLength,
+    required this.maxLines,
+  });
+
+  @override
+  State<_TextPromptDialog> createState() => _TextPromptDialogState();
+}
+
+class _TextPromptDialogState extends State<_TextPromptDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: widget.maxLength,
+          maxLines: widget.maxLines,
+          minLines: 1,
+          decoration: InputDecoration(
+            hintText: widget.hint.isEmpty ? null : widget.hint,
+            labelText: widget.label.isEmpty ? null : widget.label,
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Back')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _controller.text.trim()),
+            child: Text(widget.confirm),
+          ),
+        ],
+      );
+}

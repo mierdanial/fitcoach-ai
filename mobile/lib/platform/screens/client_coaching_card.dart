@@ -6,6 +6,8 @@ import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
+import '../scheduling_models.dart';
+import 'client_booking_screens.dart';
 import 'my_coaching_screen.dart';
 import 'onboarding_screens.dart';
 import 'platform_ui.dart';
@@ -13,7 +15,8 @@ import 'platform_ui.dart';
 class _CoachingSummary {
   final List<CoachingInfo> trainers;
   final List<ConnectionRequestInfo> pending;
-  const _CoachingSummary(this.trainers, this.pending);
+  final AppointmentInfo? nextSession;
+  const _CoachingSummary(this.trainers, this.pending, this.nextSession);
 }
 
 /// Coaching section on the client's Home screen: their trainer, pending
@@ -33,10 +36,17 @@ class _ClientCoachingCardState extends ConsumerState<ClientCoachingCard> {
 
   Future<_CoachingSummary> _load() async {
     final api = ref.read(platformApiProvider);
-    final results = await Future.wait<Object>([api.myCoaching(), api.myConnectionRequests()]);
+    final results = await Future.wait<Object>([
+      api.myCoaching(),
+      api.myConnectionRequests(),
+      // Sessions are a bonus here: never hide the trainer if they fail to load.
+      api.myAppointments().catchError((Object _) => <AppointmentInfo>[]),
+    ]);
+    final upcoming = results[2] as List<AppointmentInfo>;
     return _CoachingSummary(
       results[0] as List<CoachingInfo>,
       (results[1] as List<ConnectionRequestInfo>).where((r) => r.status == 'pending').toList(),
+      upcoming.isEmpty ? null : upcoming.first,
     );
   }
 
@@ -98,6 +108,28 @@ class _ClientCoachingCardState extends ConsumerState<ClientCoachingCard> {
                       const Icon(Icons.chevron_right, color: FitCoachColors.textMuted),
                     ],
                   ),
+                  if (trainer != null) ...[
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        const Icon(Icons.event_available_outlined, color: FitCoachColors.teal, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(data.nextSession == null
+                              ? 'No upcoming sessions'
+                              : 'Next: ${shortDate(data.nextSession!.localStart)} at '
+                                  '${hhmm(data.nextSession!.localStart)}'
+                                  '${data.nextSession!.status == 'pending' ? ' (waiting for confirmation)' : ''}'),
+                        ),
+                        TextButton(
+                          onPressed: () => _open(data.nextSession == null
+                              ? const BookingScreen()
+                              : const MyAppointmentsScreen()),
+                          child: Text(data.nextSession == null ? 'Book' : 'View'),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (widget.pendingInvitations > 0) ...[
                     const Divider(height: 24),
                     InkWell(

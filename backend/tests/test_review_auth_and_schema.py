@@ -69,11 +69,44 @@ def test_migrations_match_the_models(engine):
 
 
 def test_every_platform_route_requires_authentication(client):
-    from app.platform.routes import router
-    for route in router.routes:
-        path = "/api/v1" + route.path.replace("{workspace_id}", "w").replace(
-            "{member_id}", "m").replace("{invitation_id}", "i").replace(
-            "{request_id}", "r").replace("{client_member_id}", "c")
-        for method in route.methods:
-            response = client.request(method, path, json={})
-            assert response.status_code == 401, (method, path, response.status_code)
+    import re
+    paths = client.app.openapi()["paths"]
+    calls = [(method.upper(), path) for path, ops in paths.items() for method in ops]
+    assert len(calls) >= 40  # platform + scheduling endpoints
+    for method, path in calls:
+        url = re.sub(r"\{[^}]+\}", "x", path)
+        response = client.request(method, url, json={})
+        assert response.status_code == 401, (method, path, response.status_code)
+
+
+def test_migrations_upgrade_a_database_that_already_has_data(tmp_path):
+    """Upgrading must work on real data (foreign keys on), not only on an empty
+    database, e.g. adding columns must not rebuild referenced tables."""
+    import sqlite3
+    from alembic import command
+    from alembic.config import Config
+    from app.db import BACKEND_DIR
+
+    path = tmp_path / "existing.db"
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{path.as_posix()}")
+    command.upgrade(config, "0002")
+    db = sqlite3.connect(path)
+    db.executescript("""
+        PRAGMA foreign_keys=ON;
+        INSERT INTO users (id, firebase_uid, email, display_name, is_platform_admin,
+                           created_at, updated_at)
+        VALUES ('u', 'f', 'e@example.com', 'T', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+        INSERT INTO workspaces (id, type, name, timezone, status, created_by_user_id, created_at)
+        VALUES ('w', 'solo', 'W', 'Asia/Kuala_Lumpur', 'active', 'u', CURRENT_TIMESTAMP);
+        INSERT INTO workspace_members (id, workspace_id, user_id, role, status, created_at)
+        VALUES ('m', 'w', 'u', 'trainer', 'active', CURRENT_TIMESTAMP);
+    """)
+    db.close()
+    command.upgrade(config, "head")
+    command.downgrade(config, "0002")
+    command.upgrade(config, "head")
+    db = sqlite3.connect(path)
+    assert db.execute("SELECT trainer_member_id FROM trainer_schedules").fetchall() == [("m",)]
+    assert db.execute("SELECT COUNT(*) FROM workspace_members").fetchone() == (1,)
+    db.close()

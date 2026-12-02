@@ -11,6 +11,8 @@ firebase-admin>=6.5,<8
 sqlalchemy>=2.0,<2.1
 alembic>=1.13,<2
 psycopg[binary]>=3.2,<4
+# Time zone data for zoneinfo on Windows hosts
+tzdata>=2024.1
 
 sentence-transformers==5.7.0
 torch==2.14.1
