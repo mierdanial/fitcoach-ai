@@ -13,13 +13,53 @@ import 'platform_ui.dart';
 
 /// Sends a signed-in, verified user to the right place for their role:
 /// onboarding, workspace setup, a business dashboard or the client app.
-class RoleGate extends ConsumerWidget {
+class RoleGate extends StatefulWidget {
   const RoleGate({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final account = ref.watch(platformProvider);
-    final selected = ref.watch(selectedWorkspaceProvider);
+  State<RoleGate> createState() => _RoleGateState();
+}
+
+class _RoleGateState extends State<RoleGate> {
+  // The startup cover disables tickers behind it until the destination has
+  // drawn, and Riverpod pauses `ref.watch` for widgets with tickers disabled.
+  // Watching here would never see the account arrive, so the cover would wait
+  // forever. Subscribing on the container is not tied to ticker state.
+  ProviderContainer? _container;
+  ProviderSubscription<AsyncValue<MeData>>? _accountSub;
+  ProviderSubscription<String?>? _selectedSub;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final container = ProviderScope.containerOf(context);
+    if (identical(container, _container)) return;
+    _close();
+    _container = container;
+    _accountSub = container.listen(platformProvider, (_, __) => _changed());
+    _selectedSub = container.listen(selectedWorkspaceProvider, (_, __) => _changed());
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _close() {
+    _accountSub?.close();
+    _selectedSub?.close();
+  }
+
+  @override
+  void dispose() {
+    _close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = _container!;
+    final account = _accountSub!.read();
+    final selected = _selectedSub!.read();
 
     return account.when(
       skipLoadingOnRefresh: true,
