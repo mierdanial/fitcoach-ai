@@ -16,7 +16,14 @@ import 'coach_screen.dart';
 import 'startup_screen.dart';
 
 class AppShell extends ConsumerStatefulWidget {
-  const AppShell({super.key});
+  /// Extra drawer entries supplied by the platform layer (coaching,
+  /// invitations, workspace switching). Empty for the personal-only app.
+  final List<Widget> drawerExtras;
+
+  /// Optional section shown on Home under the greeting.
+  final Widget? homeHeader;
+
+  const AppShell({super.key, this.drawerExtras = const [], this.homeHeader});
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
 }
@@ -24,14 +31,14 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   final _authService = AuthService();
   final _visited = <int>{0};
-  static const _screens = [
-    HomeScreen(),
-    ProfileScreen(),
-    PlanScreen(),
-    WorkoutScreen(),
-    DashboardScreen(),
-    CoachScreen(),
-  ];
+  List<Widget> get _screens => [
+        HomeScreen(header: widget.homeHeader),
+        const ProfileScreen(),
+        const PlanScreen(),
+        const WorkoutScreen(),
+        const DashboardScreen(),
+        const CoachScreen(),
+      ];
   static const _labels = [
     'Home',
     'Profile',
@@ -205,6 +212,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                       icon: Icon(_icons[i]),
                       label: Text(_labels[i]),
                     ),
+                  if (widget.drawerExtras.isNotEmpty) ...[
+                    const Divider(),
+                    ...widget.drawerExtras,
+                  ],
                   const Divider(),
                   ListTile(
                     leading: const Icon(Icons.logout),

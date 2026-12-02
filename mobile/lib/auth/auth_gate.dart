@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/startup/startup_ready.dart';
-import '../screens/app_shell.dart';
+import '../platform/screens/role_gate.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/verify_email_screen.dart';
 import '../screens/startup_screen.dart';
@@ -45,10 +45,10 @@ class AuthGate extends StatelessWidget {
         }
 
         // ------------------------------------------
-        // LOGGED IN + VERIFIED
+        // LOGGED IN + VERIFIED: route by role and workspace
         // ------------------------------------------
 
-        return const AppShell();
+        return RoleGate(key: ValueKey(user.uid));
       },
     );
   }

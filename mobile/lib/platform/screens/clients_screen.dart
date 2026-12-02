@@ -1,0 +1,290 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../widgets/fc_card.dart';
+import '../../widgets/fc_ui.dart';
+import '../platform_controller.dart';
+import '../platform_models.dart';
+import 'platform_ui.dart';
+import 'team_screen.dart';
+import 'workspace_settings_screen.dart';
+
+/// Clients and connection requests for a workspace.
+///
+/// Trainers see their own clients and requests; gym owners and managers see
+/// everyone and can assign or reassign trainers. The server applies the same
+/// rules, so this screen only hides actions the user cannot take.
+class ClientsScreen extends ConsumerStatefulWidget {
+  final String workspaceId;
+  final bool canAssign;
+  final String? trainerCode;
+
+  const ClientsScreen({
+    super.key,
+    required this.workspaceId,
+    required this.canAssign,
+    this.trainerCode,
+  });
+
+  @override
+  ConsumerState<ClientsScreen> createState() => _ClientsScreenState();
+}
+
+class _ClientsData {
+  final List<ClientInfo> clients;
+  final List<ConnectionRequestInfo> requests;
+  final List<WorkspaceMemberInfo> trainers;
+  const _ClientsData(this.clients, this.requests, this.trainers);
+}
+
+class _ClientsScreenState extends ConsumerState<ClientsScreen> {
+  late Future<_ClientsData> _future = _load();
+  String? _busyRequest;
+
+  Future<_ClientsData> _load() async {
+    final api = ref.read(platformApiProvider);
+    final results = await Future.wait<Object>([
+      api.clients(widget.workspaceId),
+      api.workspaceRequests(widget.workspaceId),
+      if (widget.canAssign) api.members(widget.workspaceId, role: 'trainer'),
+    ]);
+    return _ClientsData(
+      results[0] as List<ClientInfo>,
+      results[1] as List<ConnectionRequestInfo>,
+      widget.canAssign ? results[2] as List<WorkspaceMemberInfo> : const [],
+    );
+  }
+
+  void _reload() => setState(() {
+        _future = _load();
+      });
+
+  Future<void> _decide(ConnectionRequestInfo request, bool approve) async {
+    setState(() => _busyRequest = request.id);
+    final ok = await runGuarded(
+      context,
+      () => ref
+          .read(platformApiProvider)
+          .decideRequest(widget.workspaceId, request.id, approve: approve),
+    );
+    if (!mounted) return;
+    setState(() => _busyRequest = null);
+    if (ok) {
+      showMessage(context,
+          approve ? '${request.clientName} is now your client.' : 'Request declined.');
+      _reload();
+    }
+  }
+
+  Future<void> _invite() async {
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (_) => InviteDialog(
+        workspaceId: widget.workspaceId,
+        roles: const ['client'],
+        initialRole: 'client',
+        title: 'Invite a client',
+        note: widget.canAssign
+            ? 'They join unassigned; choose their trainer once they accept.'
+            : 'They become your client when they accept in FitCoach.',
+      ),
+    );
+    if (sent == true && mounted) showMessage(context, 'Invitation sent.');
+  }
+
+  Future<void> _assign(ClientInfo client, List<WorkspaceMemberInfo> trainers) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+              child: Text('Trainer for ${client.displayName}',
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
+            for (final t in trainers)
+              ListTile(
+                leading: Icon(
+                  t.memberId == client.trainerMemberId
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: FitCoachColors.accent,
+                ),
+                title: Text(t.displayName),
+                subtitle: Text(t.email),
+                selected: t.memberId == client.trainerMemberId,
+                onTap: () => Navigator.pop(context, t.memberId),
+              ),
+            if (client.trainerMemberId != null)
+              ListTile(
+                leading: const Icon(Icons.person_off_outlined),
+                title: const Text('Unassign'),
+                onTap: () => Navigator.pop(context, ''),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || choice == client.trainerMemberId || !mounted) return;
+    final ok = await runGuarded(
+      context,
+      () => ref.read(platformApiProvider).setClientTrainer(
+          widget.workspaceId, client.memberId, choice.isEmpty ? null : choice),
+    );
+    if (ok && mounted) _reload();
+  }
+
+  Widget _requestCard(ConnectionRequestInfo r) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: FcCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(r.clientName, style: Theme.of(context).textTheme.titleSmall),
+              Text(r.clientEmail, style: Theme.of(context).textTheme.bodySmall),
+              if (widget.canAssign) ...[
+                const SizedBox(height: 4),
+                Text('Requested trainer: ${r.trainerName}',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+              if (r.message.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('"${r.message}"'),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _busyRequest == null ? () => _decide(r, false) : null,
+                      child: const Text('Decline'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FcPrimaryButton(
+                      label: 'Approve',
+                      icon: Icons.check,
+                      loading: _busyRequest == r.id,
+                      onPressed: _busyRequest == null ? () => _decide(r, true) : null,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _clientCard(ClientInfo c, List<WorkspaceMemberInfo> trainers) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: FcCard(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          onTap: widget.canAssign && trainers.isNotEmpty ? () => _assign(c, trainers) : null,
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: FitCoachColors.primaryContainer,
+                child: Text(c.displayName.isEmpty ? '?' : c.displayName[0].toUpperCase()),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.displayName, style: Theme.of(context).textTheme.titleSmall),
+                    Text(c.email, style: Theme.of(context).textTheme.bodySmall),
+                    if (widget.canAssign) ...[
+                      const SizedBox(height: 6),
+                      StatusPill(
+                        c.trainerName ?? 'No trainer yet',
+                        color: c.trainerName == null
+                            ? FitCoachColors.warning
+                            : FitCoachColors.teal,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (widget.canAssign && trainers.isNotEmpty)
+                const Icon(Icons.swap_horiz, color: FitCoachColors.textMuted),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<_ClientsData>(
+        future: _future,
+        builder: (context, snapshot) {
+          final children = <Widget>[
+            FcHeading('Clients',
+                subtitle: widget.canAssign
+                    ? 'Everyone training at this gym. Tap a client to choose their trainer.'
+                    : 'People you coach.',
+                actionLabel: 'Invite',
+                onAction: _invite),
+          ];
+          if (snapshot.connectionState != ConnectionState.done) {
+            children.add(const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            ));
+          } else if (snapshot.hasError) {
+            children.add(PlatformMessage(
+              icon: Icons.cloud_off_outlined,
+              title: 'Could not load clients',
+              body: snapshot.error.toString(),
+              actionLabel: 'Try again',
+              onAction: _reload,
+            ));
+          } else {
+            final data = snapshot.data!;
+            if (data.requests.isNotEmpty) {
+              children.add(_section('Requests waiting for approval (${data.requests.length})'));
+              children.addAll(data.requests.map(_requestCard));
+            }
+            if (data.clients.isEmpty) {
+              children.add(PlatformMessage(
+                icon: Icons.person_add_alt,
+                title: 'No clients yet',
+                body: widget.trainerCode != null
+                    ? 'Invite clients by email, or share your client code below so they can '
+                        'request you.'
+                    : 'Invite clients by email. They can also request a trainer with the '
+                        'trainer\'s code.',
+              ));
+            } else {
+              final unassigned = data.clients.where((c) => c.trainerMemberId == null).length;
+              children.add(_section(widget.canAssign && unassigned > 0
+                  ? '${data.clients.length} clients · $unassigned without a trainer'
+                  : '${data.clients.length} clients'));
+              children.addAll(data.clients.map((c) => _clientCard(c, data.trainers)));
+            }
+            if (widget.trainerCode != null) {
+              children.add(const SizedBox(height: 8));
+              children.add(TrainerCodeCard(code: widget.trainerCode!));
+            }
+          }
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future.then((_) {}, onError: (_) {});
+            },
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              children: children,
+            ),
+          );
+        },
+      );
+
+  Widget _section(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+        child: Text(text, style: Theme.of(context).textTheme.labelLarge),
+      );
+}

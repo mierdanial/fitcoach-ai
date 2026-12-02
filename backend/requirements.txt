@@ -7,6 +7,11 @@ httpx>=0.27,<1
 
 firebase-admin>=6.5,<8
 
+# Workspaces, roles and relationships (PostgreSQL in production, SQLite locally)
+sqlalchemy>=2.0,<2.1
+alembic>=1.13,<2
+psycopg[binary]>=3.2,<4
+
 sentence-transformers==5.7.0
 torch==2.14.1
 faiss-cpu==1.15.1

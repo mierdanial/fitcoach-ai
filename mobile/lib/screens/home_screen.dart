@@ -11,7 +11,10 @@ import '../widgets/fc_card.dart';
 import '../widgets/fc_ui.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  /// Optional section under the greeting (e.g. the client's coaching card).
+  final Widget? header;
+
+  const HomeScreen({super.key, this.header});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(fitCoachProvider).requireValue;
@@ -59,6 +62,7 @@ class HomeScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 24),
+        if (header != null) header!,
         FcCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
