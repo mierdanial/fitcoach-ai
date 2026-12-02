@@ -59,6 +59,18 @@ class Settings(BaseSettings):
     request_timeout: float = 120.0
 
     # ==================================================
+    # DATABASE (workspaces, roles, relationships)
+    # ==================================================
+
+    # PostgreSQL in staging/production, e.g.
+    # postgresql+psycopg://user:pass@host:5432/fitcoach
+    # Empty means a local SQLite file for development only.
+    database_url: str = ""
+
+    # Apply pending Alembic migrations when the API starts.
+    auto_migrate: bool = True
+
+    # ==================================================
     # ENVIRONMENT VARIABLES
     # ==================================================
 
@@ -78,6 +90,12 @@ class Settings(BaseSettings):
             BACKEND_DIR
             / "knowledge"
         )
+
+    @property
+    def resolved_database_url(self) -> str:
+        if self.database_url.strip():
+            return self.database_url.strip()
+        return f"sqlite:///{(BACKEND_DIR / 'fitcoach_dev.db').as_posix()}"
 
     @property
     def data_dir(self) -> Path:

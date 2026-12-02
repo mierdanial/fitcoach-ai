@@ -1,10 +1,6 @@
-import asyncio
-
 from contextlib import asynccontextmanager
 
 import httpx
-
-from firebase_admin import auth as firebase_auth
 
 from fastapi import (
     Depends,
@@ -15,19 +11,17 @@ from fastapi import (
 
 from fastapi.middleware.cors import CORSMiddleware
 
-from fastapi.security import (
-    HTTPAuthorizationCredentials,
-    HTTPBearer,
-)
-
 from .analytics import (
     calculate_stats,
     overload_analysis,
 )
 
+from .auth import require_firebase_user
 from .config import get_settings
+from .db import run_migrations
 from .firebase_setup import initialize_firebase_admin
 from .llm import LlmService
+from .platform.routes import router as platform_router
 from .rag import RagService, build_context
 
 from .schemas import (
@@ -46,152 +40,6 @@ settings = get_settings()
 
 
 # ======================================================
-# FIREBASE AUTHENTICATION
-# ======================================================
-
-bearer_scheme = HTTPBearer(
-    auto_error=False,
-)
-
-
-async def require_firebase_user(
-    authorization:
-        HTTPAuthorizationCredentials
-        | None = Depends(
-            bearer_scheme
-        ),
-):
-    """
-    Verify the Firebase ID token sent
-    by the Flutter application.
-    """
-
-    if authorization is None:
-        raise HTTPException(
-            status_code=401,
-            detail='Authentication required.',
-            headers={
-                'WWW-Authenticate': 'Bearer',
-            },
-        )
-
-    if (
-        authorization.scheme.lower()
-        != 'bearer'
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail=(
-                'Invalid authentication scheme.'
-            ),
-            headers={
-                'WWW-Authenticate': 'Bearer',
-            },
-        )
-
-    token = authorization.credentials
-
-    if not token:
-        raise HTTPException(
-            status_code=401,
-            detail=(
-                'Firebase ID token is missing.'
-            ),
-        )
-
-    try:
-        # Firebase verification is synchronous.
-        # Run it in another thread so it does not
-        # block FastAPI's event loop.
-        decoded_token = await asyncio.to_thread(
-            firebase_auth.verify_id_token,
-            token,
-        )
-
-        uid = decoded_token.get(
-            'uid'
-        )
-
-        if not uid:
-            raise HTTPException(
-                status_code=401,
-                detail=(
-                    'Firebase user ID '
-                    'was not found.'
-                ),
-            )
-
-        email_verified = decoded_token.get(
-            'email_verified',
-            False,
-        )
-
-        if not email_verified:
-            raise HTTPException(
-                status_code=403,
-                detail=(
-                    'Please verify your email '
-                    'before using FitCoach AI.'
-                ),
-            )
-
-        return decoded_token
-
-    except HTTPException:
-        raise
-
-    except firebase_auth.ExpiredIdTokenError:
-        raise HTTPException(
-            status_code=401,
-            detail=(
-                'Your login session has expired. '
-                'Please sign in again.'
-            ),
-        )
-
-    except firebase_auth.RevokedIdTokenError:
-        raise HTTPException(
-            status_code=401,
-            detail=(
-                'Your login session is no '
-                'longer valid.'
-            ),
-        )
-
-    except firebase_auth.UserDisabledError:
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                'This Firebase account '
-                'has been disabled.'
-            ),
-        )
-
-    except firebase_auth.InvalidIdTokenError:
-        raise HTTPException(
-            status_code=401,
-            detail=(
-                'Invalid Firebase '
-                'authentication token.'
-            ),
-        )
-
-    except Exception as error:
-        print(
-            'Firebase authentication error:',
-            error,
-        )
-
-        raise HTTPException(
-            status_code=401,
-            detail=(
-                'Unable to verify Firebase '
-                'authentication.'
-            ),
-        )
-
-
-# ======================================================
 # APPLICATION STARTUP / SHUTDOWN
 # ======================================================
 
@@ -205,6 +53,13 @@ async def lifespan(
     # ----------------------------------------------
 
     initialize_firebase_admin()
+
+    # ----------------------------------------------
+    # DATABASE (workspaces, roles, relationships)
+    # ----------------------------------------------
+
+    if settings.auto_migrate:
+        run_migrations(settings.resolved_database_url)
 
     # ----------------------------------------------
     # RAG
@@ -253,6 +108,8 @@ app = FastAPI(
     version=settings.app_version,
     lifespan=lifespan,
 )
+
+app.include_router(platform_router, prefix=settings.api_prefix)
 
 
 # ======================================================

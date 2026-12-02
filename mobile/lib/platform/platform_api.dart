@@ -1,0 +1,218 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:http/http.dart' as http;
+
+import '../core/network/api_client.dart';
+import 'platform_models.dart';
+
+/// Error from the platform API, with the server's machine-readable code.
+class PlatformApiException implements Exception {
+  final int status;
+  final String code;
+  final String message;
+
+  PlatformApiException(this.status, this.code, this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Client for accounts, workspaces, invitations and relationships.
+///
+/// Separate from [FitCoachApi] because those AI calls need the model to be
+/// configured, while these must work even when the AI is unavailable.
+class PlatformApi {
+  PlatformApi({
+    http.Client? client,
+    String serverUrl = FitCoachApi.baseUrl,
+    Future<String> Function()? tokenProvider,
+    Duration timeout = const Duration(seconds: 20),
+  })  : _client = client ?? http.Client(),
+        _serverUrl = serverUrl.replaceFirst(RegExp(r'/+$'), ''),
+        _tokenProvider = tokenProvider ?? _firebaseToken,
+        _timeout = timeout;
+
+  final http.Client _client;
+  final String _serverUrl;
+  final Future<String> Function() _tokenProvider;
+  final Duration _timeout;
+
+  static Future<String> _firebaseToken() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final token = await user?.getIdToken();
+    if (token == null || token.isEmpty) {
+      throw PlatformApiException(401, 'signed_out', 'Please sign in again.');
+    }
+    return token;
+  }
+
+  Future<dynamic> _request(String method, String path, [Object? body]) async {
+    final request = http.Request(method, Uri.parse('$_serverUrl/api/v1$path'));
+    request.headers.addAll({
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ${await _tokenProvider()}',
+    });
+    if (body != null) request.body = jsonEncode(body);
+
+    final http.Response response;
+    try {
+      response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(_timeout);
+    } on TimeoutException {
+      throw PlatformApiException(0, 'timeout',
+          'The FitCoach server took too long to respond. Try again.');
+    } on http.ClientException {
+      throw PlatformApiException(0, 'offline',
+          'Cannot reach the FitCoach server. Check your connection and that the backend is running.');
+    }
+
+    dynamic decoded;
+    if (response.body.isNotEmpty) {
+      try {
+        decoded = jsonDecode(response.body);
+      } on FormatException {
+        decoded = null;
+      }
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return decoded;
+    }
+    throw _error(response.statusCode, decoded);
+  }
+
+  static PlatformApiException _error(int status, dynamic decoded) {
+    final detail = decoded is Map ? decoded['detail'] : null;
+    if (detail is Map) {
+      return PlatformApiException(status, detail['code']?.toString() ?? 'error',
+          detail['message']?.toString() ?? 'Something went wrong.');
+    }
+    if (detail is List && detail.isNotEmpty) {
+      // FastAPI validation errors: name the first field that failed.
+      final first = detail.first;
+      final loc = first is Map ? (first['loc'] as List?)?.last : null;
+      return PlatformApiException(status, 'invalid',
+          loc == null ? 'Please check the details you entered.' : 'Please check the $loc field.');
+    }
+    final message = switch (status) {
+      401 => 'Your session has expired. Please sign in again.',
+      403 => detail?.toString() ?? 'You do not have permission to do that.',
+      404 => 'That item no longer exists or you no longer have access.',
+      _ => detail?.toString() ?? 'Something went wrong. Please try again.',
+    };
+    return PlatformApiException(status, 'error', message);
+  }
+
+  Map<String, dynamic> _map(dynamic value) =>
+      Map<String, dynamic>.from(value as Map);
+
+  List<Map<String, dynamic>> _list(dynamic value) => [
+        for (final item in value as List? ?? const [])
+          Map<String, dynamic>.from(item as Map),
+      ];
+
+  // ------------------------------------------------------------- account
+
+  Future<MeData> me() async => MeData.fromJson(_map(await _request('GET', '/me')));
+
+  Future<MeData> setAccountType(AccountType type, {String? displayName}) async =>
+      MeData.fromJson(_map(await _request('PUT', '/me/account-type', {
+        'account_type': accountTypeToWire(type),
+        if (displayName != null && displayName.trim().isNotEmpty)
+          'display_name': displayName.trim(),
+      })));
+
+  // ---------------------------------------------------------- workspaces
+
+  Future<void> createWorkspace({required String type, required String name}) =>
+      _request('POST', '/workspaces', {'type': type, 'name': name});
+
+  Future<void> renameWorkspace(String workspaceId, String name) =>
+      _request('PATCH', '/workspaces/$workspaceId', {'name': name});
+
+  Future<List<WorkspaceMemberInfo>> members(String workspaceId, {String? role}) async =>
+      _list(await _request(
+              'GET', '/workspaces/$workspaceId/members${role == null ? '' : '?role=$role'}'))
+          .map(WorkspaceMemberInfo.fromJson)
+          .toList();
+
+  Future<void> removeMember(String workspaceId, String memberId) =>
+      _request('DELETE', '/workspaces/$workspaceId/members/$memberId');
+
+  // --------------------------------------------------------- invitations
+
+  Future<InvitationInfo> invite(String workspaceId,
+          {required String email, required String role, String? trainerMemberId}) async =>
+      InvitationInfo.fromJson(_map(await _request('POST', '/workspaces/$workspaceId/invitations', {
+        'email': email.trim(),
+        'role': role,
+        if (trainerMemberId != null) 'trainer_member_id': trainerMemberId,
+      })));
+
+  Future<List<InvitationInfo>> workspaceInvitations(String workspaceId) async =>
+      _list(await _request('GET', '/workspaces/$workspaceId/invitations'))
+          .map(InvitationInfo.fromJson)
+          .toList();
+
+  Future<void> revokeInvitation(String workspaceId, String invitationId) =>
+      _request('POST', '/workspaces/$workspaceId/invitations/$invitationId/revoke');
+
+  Future<List<InvitationInfo>> myInvitations() async =>
+      _list(await _request('GET', '/me/invitations'))
+          .map(InvitationInfo.fromJson)
+          .toList();
+
+  Future<MeData> acceptInvitation(String invitationId) async => MeData.fromJson(
+      _map(await _request('POST', '/me/invitations/$invitationId/accept')));
+
+  Future<void> declineInvitation(String invitationId) =>
+      _request('POST', '/me/invitations/$invitationId/decline');
+
+  // ------------------------------------------ trainer-client relationships
+
+  Future<ConnectionRequestInfo> requestConnection(String trainerCode, {String message = ''}) async =>
+      ConnectionRequestInfo.fromJson(_map(await _request('POST', '/connections', {
+        'trainer_code': trainerCode.trim(),
+        'message': message.trim(),
+      })));
+
+  Future<List<ConnectionRequestInfo>> myConnectionRequests() async =>
+      _list(await _request('GET', '/me/connections'))
+          .map(ConnectionRequestInfo.fromJson)
+          .toList();
+
+  Future<void> cancelConnectionRequest(String requestId) =>
+      _request('POST', '/me/connections/$requestId/cancel');
+
+  Future<List<CoachingInfo>> myCoaching() async =>
+      _list(await _request('GET', '/me/coaching')).map(CoachingInfo.fromJson).toList();
+
+  Future<List<ConnectionRequestInfo>> workspaceRequests(String workspaceId) async =>
+      _list(await _request('GET', '/workspaces/$workspaceId/connection-requests'))
+          .map(ConnectionRequestInfo.fromJson)
+          .toList();
+
+  Future<void> decideRequest(String workspaceId, String requestId, {required bool approve}) =>
+      _request('POST',
+          '/workspaces/$workspaceId/connection-requests/$requestId/${approve ? 'approve' : 'decline'}');
+
+  Future<List<ClientInfo>> clients(String workspaceId) async =>
+      _list(await _request('GET', '/workspaces/$workspaceId/clients'))
+          .map(ClientInfo.fromJson)
+          .toList();
+
+  Future<void> setClientTrainer(String workspaceId, String clientMemberId, String? trainerMemberId) =>
+      _request('PUT', '/workspaces/$workspaceId/clients/$clientMemberId/trainer',
+          {'trainer_member_id': trainerMemberId});
+
+  // ------------------------------------------------------------ dashboards
+
+  Future<DashboardInfo> dashboard(String workspaceId) async =>
+      DashboardInfo.fromJson(_map(await _request('GET', '/workspaces/$workspaceId/dashboard')));
+
+  void dispose() => _client.close();
+}
