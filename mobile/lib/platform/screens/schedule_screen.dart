@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
@@ -10,7 +11,7 @@ import 'appointment_widgets.dart';
 import 'availability_screen.dart';
 import 'platform_ui.dart';
 
-enum CalendarView { day, week, month }
+enum CalendarView { day, week, month, history }
 
 /// Trainer and gym staff calendar: requests to answer, then a day, week or
 /// month view. Gym owners and managers can filter by trainer.
@@ -33,7 +34,8 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 class _ScheduleData {
   final List<AppointmentInfo> inView;
   final List<AppointmentInfo> attention;
-  const _ScheduleData(this.inView, this.attention);
+  final List<TrainerAvailabilityRow> overview;
+  const _ScheduleData(this.inView, this.attention, [this.overview = const []]);
 }
 
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
@@ -60,6 +62,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   }
 
   (DateTime, DateTime) get _range => switch (_view) {
+        CalendarView.history => (dateOnly(DateTime.now()).subtract(const Duration(days: 90)), dateOnly(DateTime.now())),
         CalendarView.day => (_anchor, _anchor),
         CalendarView.week => (
             _anchor.subtract(Duration(days: _anchor.weekday - 1)),
@@ -77,6 +80,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     // Ask with a day of margin each side; times are then matched on the
     // workspace's local dates returned by the server.
     final now = DateTime.now();
+    final overview = widget.isAdmin && _trainerFilter == null
+        ? api.availabilityOverview(widget.workspaceId).catchError((Object _) => <TrainerAvailabilityRow>[])
+        : Future.value(<TrainerAvailabilityRow>[]);
     final results = await Future.wait([
       api.appointments(widget.workspaceId,
           from: first.subtract(const Duration(days: 1)),
@@ -88,11 +94,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final inView = results[0]
         .where((a) => !dateOnly(a.localStart).isBefore(first) && !dateOnly(a.localStart).isAfter(last))
         .where((a) => a.status != 'rescheduled')
+        .where((a) => _view != CalendarView.history || !a.localEnd.isAfter(now))
         .toList();
     final attention = results[1]
         .where((a) => a.status == 'pending' || (a.status == 'confirmed' && a.changeRequest != null))
         .toList();
-    return _ScheduleData(inView, attention);
+    return _ScheduleData(inView, attention, await overview);
   }
 
   void _reload() => setState(() {
@@ -100,11 +107,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       });
 
   void _move(int direction) {
+    if (_view == CalendarView.history) return;
     setState(() {
       _anchor = switch (_view) {
         CalendarView.day => _anchor.add(Duration(days: direction)),
         CalendarView.week => _anchor.add(Duration(days: 7 * direction)),
         CalendarView.month => DateTime(_anchor.year, _anchor.month + direction, 1),
+        CalendarView.history => _anchor,
       };
       _selectedDay = _anchor;
       _future = _load();
@@ -117,6 +126,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       CalendarView.day => longDate(_anchor),
       CalendarView.week => '${shortDate(first)} – ${shortDate(last)}',
       CalendarView.month => '${monthNames[_anchor.month - 1]} ${_anchor.year}',
+      CalendarView.history => 'Last 90 days',
     };
   }
 
@@ -183,6 +193,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 ButtonSegment(value: CalendarView.day, label: Text('Day')),
                 ButtonSegment(value: CalendarView.week, label: Text('Week')),
                 ButtonSegment(value: CalendarView.month, label: Text('Month')),
+                ButtonSegment(value: CalendarView.history, label: Text('History')),
               ],
               selected: {_view},
               onSelectionChanged: (v) => setState(() {
@@ -193,11 +204,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             const SizedBox(height: 8),
             Row(
               children: [
-                IconButton(tooltip: 'Previous', onPressed: () => _move(-1), icon: const Icon(Icons.chevron_left)),
+                IconButton(
+                    tooltip: 'Previous',
+                    onPressed: _view == CalendarView.history ? null : () => _move(-1),
+                    icon: const Icon(Icons.chevron_left)),
                 Expanded(
                   child: Text(_title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
                 ),
-                IconButton(tooltip: 'Next', onPressed: () => _move(1), icon: const Icon(Icons.chevron_right)),
+                IconButton(
+                    tooltip: 'Next',
+                    onPressed: _view == CalendarView.history ? null : () => _move(1),
+                    icon: const Icon(Icons.chevron_right)),
                 TextButton(
                   onPressed: () => setState(() {
                     _anchor = _selectedDay = dateOnly(DateTime.now());
@@ -239,10 +256,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         ),
                       const SizedBox(height: 12),
                     ],
+                    if (data.overview.isNotEmpty) ..._overview(data.overview),
                     ...switch (_view) {
                       CalendarView.day => _dayList(_anchor, data.inView),
                       CalendarView.week => _week(data.inView),
                       CalendarView.month => _month(data.inView),
+                      CalendarView.history => _history(data.inView),
                     },
                   ],
                 );
@@ -251,6 +270,58 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           ],
         ),
       );
+
+  List<Widget> _history(List<AppointmentInfo> all) {
+    final past = [...all]..sort((a, b) => b.localStart.compareTo(a.localStart));
+    if (past.isEmpty) {
+      return const [
+        Padding(padding: EdgeInsets.all(8), child: Text('No past sessions in the last 90 days.')),
+      ];
+    }
+    return [
+      for (final a in past)
+        AppointmentTile(appointment: a, showDate: true, showTrainer: widget.isAdmin, onTap: () => _open(a)),
+    ];
+  }
+
+  List<Widget> _overview(List<TrainerAvailabilityRow> rows) => [
+        const FcHeading('Trainer availability', subtitle: 'Working hours, days off and load for the next 7 days'),
+        for (final r in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FcCard(
+              onTap: () => setState(() {
+                _trainerFilter = r.trainerMemberId;
+                _future = _load();
+              }),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(r.name, style: Theme.of(context).textTheme.titleSmall)),
+                      if (r.conflicts > 0) StatusPill('${r.conflicts} conflict${r.conflicts == 1 ? '' : 's'}', color: FitCoachColors.danger),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(r.hoursSummary, style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      StatusPill('${r.sessionsNext7d} sessions this week', color: FitCoachColors.teal),
+                      if (r.openRequests > 0) StatusPill('${r.openRequests} to answer', color: FitCoachColors.warning),
+                      if (r.bufferMinutes > 0) StatusPill('${r.bufferMinutes} min breaks', color: FitCoachColors.textMuted),
+                      for (final b in r.upcomingBlocks) StatusPill('Off ${b.label}', color: FitCoachColors.textMuted),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 12),
+      ];
 
   List<AppointmentInfo> _on(DateTime day, List<AppointmentInfo> all) =>
       all.where((a) => dateOnly(a.localStart) == day).toList()..sort((a, b) => a.localStart.compareTo(b.localStart));

@@ -31,6 +31,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
   static const _intervals = [15, 30, 60];
   static const _notices = [0, 60, 120, 240, 720, 1440, 2880];
   static const _windows = [7, 14, 30, 60, 90];
+  static const _buffers = [0, 5, 10, 15, 30];
 
   AvailabilityInfo? _loaded;
   Object? _error;
@@ -42,6 +43,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
   int _interval = 30;
   int _notice = 120;
   int _window = 60;
+  int _buffer = 0;
 
   @override
   void initState() {
@@ -69,6 +71,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
       _interval = info.slotMinutes;
       _notice = info.minNoticeMinutes;
       _window = info.maxDaysAhead;
+      _buffer = info.bufferMinutes;
       _dirty = false;
     });
   }
@@ -83,6 +86,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
           durations: _durations,
           minNoticeMinutes: _notice,
           maxDaysAhead: _window,
+          bufferMinutes: _buffer,
           weekly: [for (final list in _weekly.values) ...list]));
     });
     if (!mounted) return;
@@ -320,6 +324,8 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
               const SizedBox(height: 16),
               _dropdown<int>('Start times every', _interval, {..._intervals, _interval}.toList()..sort(),
                   (v) => '$v minutes', (v) => _interval = v),
+              _dropdown<int>('Break between sessions', _buffer, {..._buffers, _buffer}.toList()..sort(),
+                  (v) => v == 0 ? 'No break' : '$v minutes', (v) => _buffer = v),
               _dropdown<int>('Minimum notice for bookings', _notice, {..._notices, _notice}.toList()..sort(),
                   _noticeLabel, (v) => _notice = v),
               _dropdown<int>('Clients can book up to', _window, {..._windows, _window}.toList()..sort(),

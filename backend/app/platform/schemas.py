@@ -69,9 +69,29 @@ class WorkspaceCreate(Strict):
 
 
 class WorkspaceUpdate(Strict):
-    name: str = Field(min_length=2, max_length=120)
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    # IANA time zone, e.g. Asia/Kuala_Lumpur. Working hours are kept as local
+    # wall-clock times, so they stay the same after a change.
+    timezone: str | None = Field(default=None, max_length=64)
 
-    _clean = field_validator("name")(classmethod(lambda cls, v: _clean_name(v)))
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str | None) -> str | None:
+        return None if value is None else _clean_name(value)
+
+    @field_validator("timezone")
+    @classmethod
+    def _tz(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        from zoneinfo import available_timezones
+        if value not in available_timezones():
+            raise ValueError("must be a time zone such as Asia/Kuala_Lumpur")
+        return value
+
+    def model_post_init(self, _context) -> None:
+        if self.name is None and self.timezone is None:
+            raise ValueError("give a name or a time zone to change")
 
 
 class InvitationCreate(Strict):
@@ -247,6 +267,7 @@ class DashboardOut(BaseModel):
     # Scheduling: confirmed sessions in the next 7 days, and requests to answer
     upcoming_sessions_7d: int = 0
     pending_bookings: int = 0
+    conflicts: int = 0
 
 
 # ------------------------------------------------------------ scheduling
@@ -299,6 +320,7 @@ class AvailabilityUpdate(Strict):
     durations: list[int] = Field(min_length=1, max_length=6)
     min_notice_minutes: int = Field(ge=0, le=20160)
     max_days_ahead: int = Field(ge=1, le=365)
+    buffer_minutes: int = Field(default=0, ge=0, le=120)
     weekly: list[WeeklyWindow] = Field(max_length=50)
 
     @field_validator("durations")
@@ -360,6 +382,7 @@ class AvailabilityOut(BaseModel):
     durations: list[int]
     min_notice_minutes: int
     max_days_ahead: int
+    buffer_minutes: int = 0
     weekly: list[dict]
     blocks: list[BlockOut]
     affected_bookings: int = 0
@@ -427,8 +450,11 @@ class AppointmentOut(BaseModel):
     timezone: str
     trainer_member_id: str
     trainer_name: str
+    trainer_email: str
     client_member_id: str
     client_name: str
+    # Staff only (None for clients).
+    client_email: str | None = None
     starts_at: datetime
     ends_at: datetime
     local_start: datetime
@@ -445,4 +471,35 @@ class AppointmentOut(BaseModel):
     rescheduled_from_id: str | None
     can_manage: bool
     created_at: datetime
+    updated_at: datetime
+    # Staff only: why an upcoming booking no longer fits (outside_hours,
+    # blocked, overlap), e.g. after the trainer changed their hours.
+    conflict: str | None = None
     history: list[AppointmentEventOut] = []
+
+
+class NotificationOut(BaseModel):
+    id: str
+    kind: str
+    title: str
+    body: str
+    workspace_id: str | None
+    appointment_id: str | None
+    read: bool
+    created_at: datetime
+
+
+class UnreadCountOut(BaseModel):
+    count: int
+
+
+class TrainerAvailabilityRow(BaseModel):
+    trainer_member_id: str
+    name: str
+    weekly: list[dict]
+    durations: list[int]
+    buffer_minutes: int
+    upcoming_blocks: list[BlockOut]
+    sessions_next_7d: int
+    open_requests: int
+    conflicts: int

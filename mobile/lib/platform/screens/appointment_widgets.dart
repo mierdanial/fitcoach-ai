@@ -298,8 +298,27 @@ class _AppointmentSheetState extends ConsumerState<AppointmentSheet> {
             Text('${a.timeLabel} · ${durationLabel(a.durationMinutes)}',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(color: FitCoachColors.highlight)),
             const SizedBox(height: 12),
-            _row(Icons.sports_gymnastics, 'Trainer', a.trainerName),
-            _row(Icons.person_outline, 'Client', a.clientName),
+            if (a.canManage && a.conflict != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: FitCoachColors.warning.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: FitCoachColors.warning.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, color: FitCoachColors.warning),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Conflict: ${conflictLabel(a.conflict!)}. Reschedule or cancel it.')),
+                  ],
+                ),
+              ),
+            _row(Icons.sports_gymnastics, 'Trainer',
+                a.trainerEmail.isEmpty ? a.trainerName : '${a.trainerName}\n${a.trainerEmail}'),
+            _row(Icons.person_outline, 'Client',
+                a.clientEmail == null ? a.clientName : '${a.clientName}\n${a.clientEmail}'),
             _row(Icons.store_mall_directory_outlined, 'Where', a.workspaceName),
             if (a.changeRequest == 'reschedule' && a.requestedLocalStart != null)
               _row(Icons.update, 'Requested time',
@@ -307,6 +326,7 @@ class _AppointmentSheetState extends ConsumerState<AppointmentSheet> {
             if (a.changeReason.isNotEmpty && a.changeRequest != null) _row(Icons.chat_bubble_outline, 'Reason', a.changeReason),
             if (a.clientNote.isNotEmpty) _row(Icons.notes, 'Client note', a.clientNote),
             if (a.canManage && (a.trainerNotes ?? '').isNotEmpty) _row(Icons.lock_outline, 'Trainer notes', a.trainerNotes!),
+            if (a.updatedAt != null) _row(Icons.history, 'Last updated', '${shortDate(a.updatedAt!)} ${hhmm(a.updatedAt!)}'),
             const SizedBox(height: 16),
             ...[for (final w in _actions()) Padding(padding: const EdgeInsets.only(bottom: 8), child: w)],
             if (a.history.isNotEmpty) ...[
@@ -449,7 +469,16 @@ class AppointmentTile extends StatelessWidget {
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
                       if (showDate) Text(shortDate(a.localStart), style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 4),
-                      StatusPill(label, color: color),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          StatusPill(label, color: color),
+                          if (a.conflict != null)
+                            const StatusPill('Conflict', color: FitCoachColors.danger),
+                          StatusPill(durationLabel(a.durationMinutes), color: FitCoachColors.textMuted),
+                        ],
+                      ),
                     ],
                   ),
                 ),

@@ -9,6 +9,7 @@ import '../platform_models.dart';
 import 'clients_screen.dart';
 import 'client_booking_screens.dart';
 import 'my_coaching_screen.dart';
+import 'notifications_screen.dart';
 import 'onboarding_screens.dart';
 import 'platform_ui.dart';
 import 'schedule_screen.dart';
@@ -125,6 +126,7 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
               ),
             ],
           ),
+          actions: const [NotificationBell(), SizedBox(width: 8)],
         ),
         drawer: PlatformDrawer(me: me, currentWorkspaceId: widget.workspaceId),
         body: SafeArea(
@@ -240,7 +242,7 @@ List<Widget> platformDrawerItems(
       if (me.memberships.any((m) => m.role == 'client'))
         ListTile(
           leading: const Icon(Icons.event_available_outlined),
-          title: const Text('My sessions'),
+          title: const Text('My appointments'),
           subtitle: const Text('Book and manage appointments'),
           onTap: () {
             Navigator.pop(context);

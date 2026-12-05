@@ -8,6 +8,7 @@ import '../platform_controller.dart';
 import '../platform_models.dart';
 import 'business_shell.dart';
 import 'client_coaching_card.dart';
+import 'notifications_screen.dart';
 import 'onboarding_screens.dart';
 import 'platform_ui.dart';
 
@@ -126,6 +127,7 @@ class ClientHome extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppShell(
         drawerExtras: platformDrawerItems(context, ref, me, workspaceId),
+        appBarActions: const [NotificationBell()],
         homeHeader: ClientCoachingCard(
           key: ValueKey(me.pendingInvitations),
           pendingInvitations: me.pendingInvitations,

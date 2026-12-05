@@ -28,6 +28,7 @@ from .schemas import (
     RescheduleBody,
     RespondBody,
     SlotOut,
+    TrainerAvailabilityRow,
     WorkspaceOut,
     _hhmm,
     minutes_to_hhmm,
@@ -57,7 +58,7 @@ def _availability_out(db: Session, ctx: WorkspaceContext, trainer, affected: int
         trainer_member_id=trainer.id, trainer_name=trainer.user.display_name,
         timezone=ctx.workspace.timezone, slot_minutes=schedule.slot_minutes,
         durations=schedule.durations, min_notice_minutes=schedule.min_notice_minutes,
-        max_days_ahead=schedule.max_days_ahead,
+        max_days_ahead=schedule.max_days_ahead, buffer_minutes=schedule.buffer_minutes,
         weekly=[{"weekday": r.weekday, "start": minutes_to_hhmm(r.start_minute),
                  "end": minutes_to_hhmm(r.end_minute)} for r in sched.rules_for(db, trainer.id)],
         blocks=[BlockOut(id=b.id, starts_at=as_utc(b.starts_at), ends_at=as_utc(b.ends_at),
@@ -69,12 +70,17 @@ def _availability_out(db: Session, ctx: WorkspaceContext, trainer, affected: int
 
 
 def appointment_out(db: Session, a: Appointment, can_manage: bool,
-                    with_history: bool = False) -> AppointmentOut:
+                    with_history: bool = False, rules_cache: dict | None = None) -> AppointmentOut:
     ws = a.workspace
     return AppointmentOut(
         id=a.id, workspace_id=a.workspace_id, workspace_name=ws.name, timezone=ws.timezone,
         trainer_member_id=a.trainer_member_id, trainer_name=a.trainer.user.display_name,
+        trainer_email=a.trainer.user.email,
         client_member_id=a.client_member_id, client_name=a.client.user.display_name,
+        client_email=a.client.user.email if can_manage else None,
+        updated_at=as_utc(a.updated_at),
+        conflict=(sched.conflict_of(db, a, rules_cache if rules_cache is not None else {})
+                  if can_manage else None),
         starts_at=as_utc(a.starts_at), ends_at=as_utc(a.ends_at),
         local_start=sched.local_naive(a.starts_at, ws), local_end=sched.local_naive(a.ends_at, ws),
         duration_minutes=int((as_utc(a.ends_at) - as_utc(a.starts_at)).total_seconds() // 60),
@@ -94,8 +100,9 @@ def appointment_out(db: Session, a: Appointment, can_manage: bool,
     )
 
 
-def _out(db: Session, ctx: WorkspaceContext, a: Appointment, with_history=True):
-    return appointment_out(db, a, sched.is_staff_for(ctx, a), with_history)
+def _out(db: Session, ctx: WorkspaceContext, a: Appointment, with_history=True,
+         rules_cache: dict | None = None):
+    return appointment_out(db, a, sched.is_staff_for(ctx, a), with_history, rules_cache)
 
 
 # ------------------------------------------------------------ availability
@@ -203,7 +210,8 @@ def get_appointments(
     trainer_member_id: str | None = None,
     ctx: WorkspaceContext = Depends(workspace_context), db: Session = Depends(get_db),
 ):
-    return [_out(db, ctx, a, with_history=False)
+    cache: dict = {}
+    return [_out(db, ctx, a, with_history=False, rules_cache=cache)
             for a in sched.list_appointments(db, ctx, start, end, status, trainer_member_id)]
 
 
@@ -279,6 +287,24 @@ def get_my_appointments(upcoming: bool = True, user: User = Depends(current_user
                         db: Session = Depends(get_db)):
     return [appointment_out(db, a, can_manage=False)
             for a in sched.my_appointments(db, user, upcoming)]
+
+
+@router.get("/workspaces/{workspace_id}/availability-overview",
+            response_model=list[TrainerAvailabilityRow])
+def get_availability_overview(ctx: WorkspaceContext = Depends(workspace_context),
+                              db: Session = Depends(get_db)):
+    return [TrainerAvailabilityRow(
+        trainer_member_id=row["trainer_member_id"], name=row["name"],
+        weekly=[{"weekday": r.weekday, "start": minutes_to_hhmm(r.start_minute),
+                 "end": minutes_to_hhmm(r.end_minute)} for r in row["rules"]],
+        durations=row["durations"], buffer_minutes=row["buffer_minutes"],
+        upcoming_blocks=[BlockOut(id=b.id, starts_at=as_utc(b.starts_at), ends_at=as_utc(b.ends_at),
+                                  local_start=sched.local_naive(b.starts_at, ctx.workspace),
+                                  local_end=sched.local_naive(b.ends_at, ctx.workspace),
+                                  reason=b.reason) for b in row["blocks"]],
+        sessions_next_7d=row["sessions_next_7d"], open_requests=row["open_requests"],
+        conflicts=row["conflicts"],
+    ) for row in sched.availability_overview(db, ctx)]
 
 
 __all__ = ["router", "appointment_out", "load_context"]

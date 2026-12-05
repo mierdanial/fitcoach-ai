@@ -219,6 +219,7 @@ class MyAppointmentsScreen extends ConsumerStatefulWidget {
 
 class _MyAppointmentsScreenState extends ConsumerState<MyAppointmentsScreen> {
   late Future<List<AppointmentInfo>> _future = _load();
+  late final Future<List<CoachingInfo>> _trainers = ref.read(platformApiProvider).myCoaching();
 
   Future<List<AppointmentInfo>> _load() => ref.read(platformApiProvider).myAppointments(upcoming: false);
 
@@ -233,10 +234,44 @@ class _MyAppointmentsScreenState extends ConsumerState<MyAppointmentsScreen> {
 
   @override
   Widget build(BuildContext context) => PlatformPage(
-        title: 'My sessions',
+        title: 'My appointments',
         showBack: true,
         actions: [IconButton(tooltip: 'Refresh', onPressed: _reload, icon: const Icon(Icons.refresh))],
         children: [
+          FutureBuilder<List<CoachingInfo>>(
+            future: _trainers,
+            builder: (context, snapshot) {
+              final trainers = (snapshot.data ?? const <CoachingInfo>[]).where((t) => t.trainerName != null);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final t in trainers)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: FcCard(
+                        child: Row(
+                          children: [
+                            const FcIconTile(Icons.sports_gymnastics, color: FitCoachColors.teal),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Your trainer', style: Theme.of(context).textTheme.bodySmall),
+                                  Text(t.trainerName!, style: Theme.of(context).textTheme.titleMedium),
+                                  if (t.trainerEmail != null) SelectableText(t.trainerEmail!),
+                                  Text(t.workspaceName, style: Theme.of(context).textTheme.bodySmall),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
           FcPrimaryButton(label: 'Book a session', icon: Icons.add, onPressed: _book),
           const SizedBox(height: 20),
           FutureBuilder<List<AppointmentInfo>>(

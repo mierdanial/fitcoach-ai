@@ -23,7 +23,15 @@ class AppShell extends ConsumerStatefulWidget {
   /// Optional section shown on Home under the greeting.
   final Widget? homeHeader;
 
-  const AppShell({super.key, this.drawerExtras = const [], this.homeHeader});
+  /// Extra app-bar buttons (e.g. notifications) from the platform layer.
+  final List<Widget> appBarActions;
+
+  const AppShell({
+    super.key,
+    this.drawerExtras = const [],
+    this.homeHeader,
+    this.appBarActions = const [],
+  });
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
 }
@@ -166,6 +174,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ],
                 ),
                 actions: [
+                  ...widget.appBarActions,
                   IconButton(
                     tooltip: 'AI Coach',
                     onPressed: () => _navigate(5, state),

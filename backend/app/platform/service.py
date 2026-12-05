@@ -219,10 +219,15 @@ def create_workspace(db: Session, user: User, type_: str, name: str) -> Workspac
     return workspace
 
 
-def update_workspace(db: Session, ctx: WorkspaceContext, actor: User, name: str) -> Workspace:
+def update_workspace(db: Session, ctx: WorkspaceContext, actor: User, name: str | None,
+                     timezone_name: str | None = None) -> Workspace:
     require(ctx, "workspace.update")
-    ctx.workspace.name = name
-    audit(db, actor, "workspace.updated", "workspace", ctx.workspace.id, ctx.workspace.id)
+    if name is not None:
+        ctx.workspace.name = name
+    if timezone_name is not None:
+        ctx.workspace.timezone = timezone_name
+    audit(db, actor, "workspace.updated", "workspace", ctx.workspace.id, ctx.workspace.id,
+          timezone=ctx.workspace.timezone)
     return ctx.workspace
 
 
@@ -742,9 +747,12 @@ def dashboard(db: Session, ctx: WorkspaceContext) -> dict:
         Appointment.ends_at > now)))
 
     def booking_counts(trainer_id: str | None) -> dict:
+        from .scheduling import conflict_of
         mine = [b for b in bookings if trainer_id is None or b.trainer_member_id == trainer_id]
         week = now + timedelta(days=7)
+        cache: dict = {}
         return {
+            "conflicts": sum(1 for b in mine if conflict_of(db, b, cache)),
             "upcoming_sessions_7d": sum(1 for b in mine if b.status == "confirmed"
                                         and as_utc(b.starts_at) < week),
             "pending_bookings": sum(1 for b in mine if b.status == "pending"

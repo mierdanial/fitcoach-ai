@@ -92,6 +92,10 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
             ),
           ),
         ],
+        if (isOwner) ...[
+          const SizedBox(height: 16),
+          _TimezoneCard(workspaceId: widget.workspaceId),
+        ],
         if (workspace.isGym && roles.any((m) => m.role == 'owner' || m.role == 'manager')) ...[
           const SizedBox(height: 16),
           _BookingSettingCard(workspaceId: widget.workspaceId),
@@ -199,5 +203,63 @@ class _BookingSettingCardState extends ConsumerState<_BookingSettingCard> {
           value: _value ?? false,
           onChanged: _value == null ? null : _set,
         ),
+      );
+}
+
+
+/// Owner setting: the time zone working hours and bookings are shown in.
+class _TimezoneCard extends ConsumerStatefulWidget {
+  final String workspaceId;
+  const _TimezoneCard({required this.workspaceId});
+
+  @override
+  ConsumerState<_TimezoneCard> createState() => _TimezoneCardState();
+}
+
+class _TimezoneCardState extends ConsumerState<_TimezoneCard> {
+  static const _common = [
+    'Asia/Kuala_Lumpur', 'Asia/Singapore', 'Asia/Jakarta', 'Asia/Bangkok', 'Asia/Manila',
+    'Asia/Ho_Chi_Minh', 'Asia/Hong_Kong', 'Asia/Dubai', 'Australia/Sydney', 'Europe/London', 'UTC',
+  ];
+  String? _value;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(platformApiProvider).workspaceTimezone(widget.workspaceId).then((v) {
+      if (mounted) setState(() => _value = v);
+    }, onError: (_) {});
+  }
+
+  Future<void> _set(String? zone) async {
+    if (zone == null || zone == _value) return;
+    final before = _value;
+    setState(() => _value = zone);
+    final ok = await runGuarded(context, () => ref.read(platformApiProvider).setWorkspaceTimezone(widget.workspaceId, zone));
+    if (!mounted) return;
+    if (ok) {
+      showMessage(context, 'Time zone set to ${zone.replaceAll('_', ' ')}. Working hours keep their local times.');
+    } else {
+      setState(() => _value = before);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FcCard(
+        child: _value == null
+            ? const ListTile(title: Text('Time zone'), subtitle: Text('Loading…'))
+            : DropdownButtonFormField<String>(
+                key: const Key('timezone'),
+                initialValue: _value,
+                decoration: const InputDecoration(
+                  labelText: 'Time zone',
+                  helperText: 'Bookings and working hours use this time zone.',
+                ),
+                items: [
+                  for (final z in {..._common, _value!})
+                    DropdownMenuItem(value: z, child: Text(z.replaceAll('_', ' '))),
+                ],
+                onChanged: _set,
+              ),
       );
 }

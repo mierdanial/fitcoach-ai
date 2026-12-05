@@ -88,7 +88,7 @@ void main() {
         ];
     server.routes['GET /workspaces/w1/invitations'] = (_) => [];
 
-    await pumpPlatform(tester, server, const RoleGate());
+    await pumpPlatform(tester, server, const RoleGate(), size: const Size(390, 1600));
     expect(find.text('How will you use FitCoach?'), findsOneWidget);
 
     await tester.tap(find.text('I own or run a gym'));
@@ -128,7 +128,7 @@ void main() {
         memberships: [membershipJson('trainer', code: 'ABCD2345')],
       );
     server.routes['GET /workspaces/w1/dashboard'] = (_) => dashboardJson(trainerCode: 'ABCD2345');
-    await pumpPlatform(tester, server, const RoleGate());
+    await pumpPlatform(tester, server, const RoleGate(), size: const Size(390, 1600));
     expect(find.byType(BusinessShell), findsOneWidget);
     expect(find.text('Trainer at Iron House'), findsOneWidget);
     expect(find.text('Team'), findsNothing);

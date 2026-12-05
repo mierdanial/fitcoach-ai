@@ -136,6 +136,7 @@ def set_availability(db: Session, ctx: WorkspaceContext, actor: User,
     schedule.durations = sorted(set(body.durations))
     schedule.min_notice_minutes = body.min_notice_minutes
     schedule.max_days_ahead = body.max_days_ahead
+    schedule.buffer_minutes = body.buffer_minutes
     for rule in rules_for(db, trainer.id):
         db.delete(rule)
     db.flush()
@@ -260,7 +261,11 @@ def check_slot(db: Session, workspace: Workspace, trainer: WorkspaceMember, star
         raise errors.invalid("not_a_slot", "Choose one of the available start times.")
     if blocks_for(db, trainer.id, start, end):
         raise errors.conflict("blocked", "The trainer is unavailable on that date.")
-    if overlapping(db, trainer.id, start, end, exclude_id):
+    buffer = timedelta(minutes=schedule.buffer_minutes)
+    if overlapping(db, trainer.id, start - buffer, end + buffer, exclude_id):
+        if buffer and not overlapping(db, trainer.id, start, end, exclude_id):
+            raise errors.conflict(
+                "buffer", f"The trainer keeps {schedule.buffer_minutes} minutes free between sessions.")
         raise errors.conflict("slot_taken", "That time has just been booked. Choose another slot.")
 
 
@@ -280,11 +285,13 @@ def compute_slots(db: Session, workspace: Workspace, trainer: WorkspaceMember, f
     range_end = datetime.combine(last + timedelta(days=1), time(), tz).astimezone(timezone.utc)
     busy = [Window(as_utc(b.starts_at), as_utc(b.ends_at))
             for b in blocks_for(db, trainer.id, range_start, range_end)]
-    for a in overlapping(db, trainer.id, range_start, range_end):
+    pad = timedelta(minutes=schedule.buffer_minutes)
+    for a in overlapping(db, trainer.id, range_start - pad, range_end + pad):
         if a.status in ACTIVE_APPOINTMENT_STATUSES:
-            busy.append(Window(as_utc(a.starts_at), as_utc(a.ends_at)))
+            busy.append(Window(as_utc(a.starts_at) - pad, as_utc(a.ends_at) + pad))
         if a.change_request == "reschedule" and a.requested_starts_at:
-            busy.append(Window(as_utc(a.requested_starts_at), as_utc(a.requested_ends_at)))
+            busy.append(Window(as_utc(a.requested_starts_at) - pad,
+                               as_utc(a.requested_ends_at) + pad))
     rules = rules_for(db, trainer.id)
     slots: list[Window] = []
     day = first
@@ -313,6 +320,57 @@ def _event(db: Session, appointment: Appointment, actor: User, action: str,
         appointment_id=appointment.id, workspace_id=appointment.workspace_id,
         actor_user_id=actor.id, action=action, from_status=from_status,
         to_status=appointment.status, note=note))
+    _notify(db, appointment, actor, action, note)
+
+
+def _notify(db: Session, a: Appointment, actor: User, action: str, note: str) -> None:
+    """Every recorded change tells the people involved, except whoever made it."""
+    from .notifications import notify_appointment, reason_suffix, when
+
+    client, trainer = a.client.user.display_name, a.trainer.user.display_name
+    at, why, by = when(a), reason_suffix(note), actor.display_name
+    messages = {
+        "requested": ("booking_requested", None,
+                      ("New booking request", f"{client} requested {at}.{why}")),
+        "approved": ("booking_confirmed",
+                     ("Session confirmed", f"{at} with {trainer} is confirmed."),
+                     ("Booking confirmed", f"{by} confirmed {client} on {at}.")),
+        "rejected": ("booking_declined",
+                     ("Request declined", f"{trainer} can't take {at}.{why}"),
+                     ("Request declined", f"{by} declined {client}'s request for {at}.{why}")),
+        "cancelled": ("booking_cancelled",
+                      ("Session cancelled", f"{at} with {trainer} was cancelled.{why}"),
+                      ("Session cancelled", f"{client} on {at} was cancelled.{why}")),
+        "withdrawn": ("booking_withdrawn", None,
+                      ("Request withdrawn", f"{client} withdrew the request for {at}.{why}")),
+        "cancel_requested": ("cancel_requested", None,
+                             ("Cancellation requested", f"{client} asked to cancel {at}.{why}")),
+        "reschedule_requested": (
+            "reschedule_requested", None,
+            ("New time requested",
+             f"{client} asked to move {at} to "
+             f"{when(a, a.requested_starts_at) if a.requested_starts_at else 'another time'}.{why}")),
+        "time_changed": ("time_changed", None,
+                         ("Requested time changed", f"{client} now asks for {at}.{why}")),
+        "cancel_declined": ("change_declined",
+                            ("Cancellation declined", f"{trainer} kept {at} as booked.{why}"), None),
+        "reschedule_declined": ("change_declined",
+                                ("New time declined", f"{trainer} kept {at} as booked.{why}"), None),
+    }
+    if action == "booked":
+        if a.rescheduled_from_id:
+            messages["booked"] = ("booking_rescheduled",
+                                  ("Session moved", f"Your session with {trainer} is now {at}."),
+                                  ("Session moved", f"{client}'s session is now {at}."))
+        else:
+            messages["booked"] = ("booking_booked",
+                                  ("Session booked", f"{trainer} booked a session for you on {at}."),
+                                  ("Session booked", f"{by} booked {client} with you on {at}."))
+    entry = messages.get(action)
+    if entry is None:  # completed, notes, the old half of a move: nothing to announce
+        return
+    kind, to_client, to_trainer = entry
+    notify_appointment(db, actor, a, kind, to_client=to_client, to_trainer=to_trainer)
 
 
 def _validate_duration(duration: int) -> None:
@@ -618,3 +676,60 @@ def cancel_open_requests_with(db: Session, actor: User, client: WorkspaceMember,
     )):
         appointment.status = "cancelled"
         _event(db, appointment, actor, "cancelled", "pending", reason)
+
+
+# ---------------------------------------------------- conflicts and overview
+
+
+def conflict_of(db: Session, a: Appointment, rules_cache: dict) -> str | None:
+    """Why an upcoming active booking no longer fits: the trainer's hours or
+    days off changed after it was made, or another booking overlaps it."""
+    if a.status not in ACTIVE_APPOINTMENT_STATUSES or as_utc(a.ends_at) <= utcnow():
+        return None
+    start, end = as_utc(a.starts_at), as_utc(a.ends_at)
+    tz = zone(a.workspace)
+    local = start.astimezone(tz)
+    s_min = local.hour * 60 + local.minute
+    e_min = s_min + int((end - start).total_seconds() // 60)
+    if a.trainer_member_id not in rules_cache:
+        rules_cache[a.trainer_member_id] = rules_for(db, a.trainer_member_id)
+    if not any(r.weekday == local.weekday() and r.start_minute <= s_min and e_min <= r.end_minute
+               for r in rules_cache[a.trainer_member_id]):
+        return "outside_hours"
+    if blocks_for(db, a.trainer_member_id, start, end):
+        return "blocked"
+    if any(o.status in ACTIVE_APPOINTMENT_STATUSES
+           for o in overlapping(db, a.trainer_member_id, start, end, a.id)):
+        return "overlap"
+    return None
+
+
+def availability_overview(db: Session, ctx: WorkspaceContext) -> list[dict]:
+    """Gym owners/managers: every trainer's hours, upcoming days off and load."""
+    if ctx.workspace.type != "gym" or not ctx.can("schedule.manage_all"):
+        raise errors.forbidden("Only gym owners and managers can see every trainer's schedule.")
+    now = utcnow()
+    week = now + timedelta(days=7)
+    trainers = list(db.scalars(select(WorkspaceMember).where(
+        WorkspaceMember.workspace_id == ctx.workspace.id, WorkspaceMember.role == "trainer",
+        WorkspaceMember.status == "active").order_by(WorkspaceMember.created_at)))
+    rows = []
+    for t in trainers:
+        schedule = schedule_for(db, t)
+        upcoming = list(db.scalars(select(Appointment).where(
+            Appointment.trainer_member_id == t.id,
+            Appointment.status.in_(ACTIVE_APPOINTMENT_STATUSES), Appointment.ends_at > now)))
+        cache: dict = {}
+        rows.append({
+            "trainer_member_id": t.id,
+            "name": t.user.display_name,
+            "rules": rules_for(db, t.id),
+            "durations": schedule.durations,
+            "buffer_minutes": schedule.buffer_minutes,
+            "blocks": blocks_for(db, t.id, now, now + timedelta(days=60))[:3],
+            "sessions_next_7d": sum(1 for a in upcoming if a.status == "confirmed"
+                                    and as_utc(a.starts_at) < week),
+            "open_requests": sum(1 for a in upcoming if a.status == "pending" or a.change_request),
+            "conflicts": sum(1 for a in upcoming if conflict_of(db, a, cache)),
+        })
+    return rows

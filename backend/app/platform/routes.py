@@ -155,7 +155,7 @@ def get_workspace(ctx: WorkspaceContext = Depends(workspace_context)):
 @router.patch("/workspaces/{workspace_id}", response_model=WorkspaceOut)
 def patch_workspace(body: WorkspaceUpdate, ctx: WorkspaceContext = Depends(workspace_context),
                     user: User = Depends(current_user), db: Session = Depends(get_db)):
-    service.update_workspace(db, ctx, user, body.name)
+    service.update_workspace(db, ctx, user, body.name, body.timezone)
     return _workspace_out(ctx)
 
 
@@ -337,6 +337,41 @@ def post_release_client(client_member_id: str,
     client = service.release_client(db, ctx, user, client_member_id)
     db.flush()
     return _client_out(client, None)
+
+
+# --------------------------------------------------------- notifications
+
+from . import notifications as _notifications  # noqa: E402
+from .schemas import NotificationOut, UnreadCountOut  # noqa: E402
+
+
+def _notification_out(n) -> NotificationOut:
+    return NotificationOut(id=n.id, kind=n.kind, title=n.title, body=n.body,
+                           workspace_id=n.workspace_id, appointment_id=n.appointment_id,
+                           read=n.read_at is not None, created_at=n.created_at)
+
+
+@router.get("/me/notifications", response_model=list[NotificationOut])
+def get_notifications(unread_only: bool = False, limit: int = Query(default=50, ge=1, le=200),
+                      user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return [_notification_out(n) for n in _notifications.list_for(db, user, unread_only, limit)]
+
+
+@router.get("/me/notifications/unread-count", response_model=UnreadCountOut)
+def get_unread_count(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return UnreadCountOut(count=_notifications.unread_count(db, user))
+
+
+@router.post("/me/notifications/{notification_id}/read", response_model=NotificationOut)
+def post_read(notification_id: str, user: User = Depends(current_user),
+              db: Session = Depends(get_db)):
+    return _notification_out(_notifications.mark_read(db, user, notification_id))
+
+
+@router.post("/me/notifications/read-all", status_code=204)
+def post_read_all(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _notifications.mark_all_read(db, user)
+    return Response(status_code=204)
 
 
 # ------------------------------------------------------------ scheduling

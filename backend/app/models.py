@@ -214,6 +214,7 @@ class TrainerSchedule(Base):
         CheckConstraint("slot_minutes BETWEEN 5 AND 240", name="ck_schedule_slot"),
         CheckConstraint("min_notice_minutes BETWEEN 0 AND 20160", name="ck_schedule_notice"),
         CheckConstraint("max_days_ahead BETWEEN 1 AND 365", name="ck_schedule_window"),
+        CheckConstraint("buffer_minutes BETWEEN 0 AND 120", name="ck_schedule_buffer"),
     )
 
     trainer_member_id: Mapped[str] = mapped_column(
@@ -223,6 +224,8 @@ class TrainerSchedule(Base):
     durations: Mapped[list] = mapped_column(JSON, default=lambda: [60])
     min_notice_minutes: Mapped[int] = mapped_column(Integer, default=120)
     max_days_ahead: Mapped[int] = mapped_column(Integer, default=60)
+    # Minimum gap kept free between this trainer's sessions.
+    buffer_minutes: Mapped[int] = mapped_column(Integer, default=0)
     lock_version: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -321,4 +324,32 @@ class AppointmentEvent(Base):
     from_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     to_status: Mapped[str] = mapped_column(String(16))
     note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+NOTIFICATION_KINDS = (
+    "booking_requested", "booking_confirmed", "booking_declined", "booking_cancelled",
+    "booking_withdrawn", "booking_rescheduled", "booking_booked", "cancel_requested",
+    "reschedule_requested", "change_declined", "time_changed",
+)
+
+
+class Notification(Base):
+    """In-app notification for one user. Email/WhatsApp/push can later be
+    sent from the same records."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint(_in("kind", NOTIFICATION_KINDS), name="ck_notifications_kind"),
+        Index("ix_notifications_user_read", "user_id", "read_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    workspace_id: Mapped[str | None] = mapped_column(ForeignKey("workspaces.id"), nullable=True)
+    appointment_id: Mapped[str | None] = mapped_column(ForeignKey("appointments.id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text, default="")
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

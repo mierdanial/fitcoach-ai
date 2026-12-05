@@ -256,12 +256,14 @@ class PlatformApi {
           required List<int> durations,
           required int minNoticeMinutes,
           required int maxDaysAhead,
+          int bufferMinutes = 0,
           required List<WeeklyWindowInfo> weekly}) async =>
       AvailabilityInfo.fromJson(_map(await _request('PUT', '${_trainer(ws, trainer)}/availability', {
         'slot_minutes': slotMinutes,
         'durations': durations,
         'min_notice_minutes': minNoticeMinutes,
         'max_days_ahead': maxDaysAhead,
+        'buffer_minutes': bufferMinutes,
         'weekly': [for (final w in weekly) w.toJson()],
       })));
 
@@ -347,6 +349,29 @@ class PlatformApi {
       _list(await _request('GET', '/me/appointments?upcoming=$upcoming'))
           .map(AppointmentInfo.fromJson)
           .toList();
+
+  Future<List<TrainerAvailabilityRow>> availabilityOverview(String ws) async =>
+      _list(await _request('GET', '/workspaces/$ws/availability-overview'))
+          .map(TrainerAvailabilityRow.fromJson)
+          .toList();
+
+  Future<String> workspaceTimezone(String ws) async =>
+      _map(await _request('GET', '/workspaces/$ws'))['timezone']?.toString() ?? 'Asia/Kuala_Lumpur';
+
+  Future<void> setWorkspaceTimezone(String ws, String timezone) =>
+      _request('PATCH', '/workspaces/$ws', {'timezone': timezone});
+
+  // --------------------------------------------------------- notifications
+
+  Future<List<NotificationInfo>> notifications() async =>
+      _list(await _request('GET', '/me/notifications')).map(NotificationInfo.fromJson).toList();
+
+  Future<int> unreadNotifications() async =>
+      ((_map(await _request('GET', '/me/notifications/unread-count'))['count']) as num?)?.toInt() ?? 0;
+
+  Future<void> markNotificationRead(String id) => _request('POST', '/me/notifications/$id/read');
+
+  Future<void> markAllNotificationsRead() => _request('POST', '/me/notifications/read-all');
 
   // ------------------------------------------------------------ dashboards
 

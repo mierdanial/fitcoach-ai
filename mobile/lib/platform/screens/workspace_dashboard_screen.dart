@@ -6,6 +6,8 @@ import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
+import '../scheduling_models.dart';
+import 'appointment_widgets.dart';
 import 'platform_ui.dart';
 import 'workspace_settings_screen.dart';
 
@@ -27,8 +29,43 @@ class WorkspaceDashboardScreen extends ConsumerStatefulWidget {
 
 class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScreen> {
   late Future<DashboardInfo> _future = _load();
+  List<AppointmentInfo> _today = const [];
 
-  Future<DashboardInfo> _load() => ref.read(platformApiProvider).dashboard(widget.workspaceId);
+  Future<DashboardInfo> _load() async {
+    final api = ref.read(platformApiProvider);
+    final now = DateTime.now();
+    final start = dateOnly(now);
+    // Today's sessions are a bonus: the dashboard still loads without them.
+    final today = api
+        .appointments(widget.workspaceId,
+            from: start.subtract(const Duration(days: 1)), to: start.add(const Duration(days: 2)))
+        .catchError((Object _) => <AppointmentInfo>[]);
+    final dashboard = await api.dashboard(widget.workspaceId);
+    _today = (await today)
+        .where((a) => dateOnly(a.localStart) == start && a.status != 'rescheduled' && a.status != 'rejected')
+        .toList()
+      ..sort((a, b) => a.localStart.compareTo(b.localStart));
+    return dashboard;
+  }
+
+  Widget _todayCard(bool showTrainer) => FcCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FcHeading('Today',
+                subtitle: longDate(DateTime.now()), actionLabel: 'Schedule', onAction: () => widget.onOpenTab('Schedule')),
+            if (_today.isEmpty) const Text('No sessions today.'),
+            for (final a in _today)
+              AppointmentTile(
+                appointment: a,
+                showTrainer: showTrainer,
+                onTap: () async {
+                  if (await showAppointmentSheet(context, a)) _reload();
+                },
+              ),
+          ],
+        ),
+      );
 
   void _reload() => setState(() {
         _future = _load();
@@ -83,8 +120,11 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
         Text('Here is ${d.workspaceName} today.',
             style: const TextStyle(color: FitCoachColors.textSecondary)),
         const SizedBox(height: 20),
-        if (d.pendingRequests > 0 || d.unassignedClients > 0 || d.pendingBookings > 0) ...[
+        if (d.pendingRequests > 0 || d.unassignedClients > 0 || d.pendingBookings > 0 || d.conflicts > 0) ...[
           _AttentionCard(items: [
+            if (d.conflicts > 0)
+              _Attention('${d.conflicts} booking${_s(d.conflicts)} clash with changed hours or days off',
+                  'Fix', () => widget.onOpenTab('Schedule')),
             if (d.pendingBookings > 0)
               _Attention('${d.pendingBookings} booking${_s(d.pendingBookings)} to answer',
                   'Open', () => widget.onOpenTab('Schedule')),
@@ -108,6 +148,8 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
           _Metric('Requests', d.pendingRequests, Icons.how_to_reg_outlined, caption: 'to join'),
           _Metric('Invitations', d.pendingInvitations, Icons.mail_outline, caption: 'pending'),
         ]),
+        const SizedBox(height: 20),
+        _todayCard(true),
         const SizedBox(height: 20),
         FcCard(
           child: Column(
@@ -168,8 +210,11 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
           style: const TextStyle(color: FitCoachColors.textSecondary),
         ),
         const SizedBox(height: 20),
-        if (d.pendingRequests > 0 || d.pendingBookings > 0) ...[
+        if (d.pendingRequests > 0 || d.pendingBookings > 0 || d.conflicts > 0) ...[
           _AttentionCard(items: [
+            if (d.conflicts > 0)
+              _Attention('${d.conflicts} booking${_s(d.conflicts)} clash with your changed hours or days off',
+                  'Fix', () => widget.onOpenTab('Schedule')),
             if (d.pendingBookings > 0)
               _Attention('${d.pendingBookings} booking${_s(d.pendingBookings)} to answer',
                   'Open', () => widget.onOpenTab('Schedule')),
@@ -186,6 +231,8 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
               caption: 'next 7 days'),
           _Metric('Bookings', d.pendingBookings, Icons.pending_actions, caption: 'to answer'),
         ]),
+        const SizedBox(height: 20),
+        _todayCard(false),
         const SizedBox(height: 20),
         FcCard(
           child: Column(
