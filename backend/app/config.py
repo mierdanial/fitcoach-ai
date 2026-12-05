@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     # Apply pending Alembic migrations when the API starts.
     auto_migrate: bool = True
 
+    # Private progress photos. Never served directly: the API streams them
+    # only to the client and their authorised trainer.
+    private_media_dir: str = ""
+
     # ==================================================
     # ENVIRONMENT VARIABLES
     # ==================================================
@@ -96,6 +100,11 @@ class Settings(BaseSettings):
         if self.database_url.strip():
             return self.database_url.strip()
         return f"sqlite:///{(BACKEND_DIR / 'fitcoach_dev.db').as_posix()}"
+
+    @property
+    def resolved_media_dir(self) -> Path:
+        return Path(self.private_media_dir) if self.private_media_dir.strip() else (
+            BACKEND_DIR / "private_media")
 
     @property
     def data_dir(self) -> Path:

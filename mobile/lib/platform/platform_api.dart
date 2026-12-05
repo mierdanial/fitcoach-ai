@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 import '../core/network/api_client.dart';
 import 'platform_models.dart';
+import 'progress_models.dart';
 import 'scheduling_models.dart';
 import 'training_models.dart';
 
@@ -461,6 +463,117 @@ class PlatformApi {
 
   Future<void> setAdminsSeePrivateNotes(String ws, bool value) =>
       _request('PATCH', '/workspaces/$ws/training-settings', {'admins_see_private_notes': value});
+
+  // ---------------------------------------------------------- progression
+
+  String _progress(String ws, String client) => '/workspaces/$ws/clients/$client/progress';
+
+  String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
+
+  Future<ProgressOverview> progressOverview(String ws, String client) async =>
+      ProgressOverview.fromJson(_map(await _request('GET', '${_progress(ws, client)}/overview')));
+
+  Future<List<MeasurementInfo>> measurements(String ws, String client, {DateTime? from, DateTime? to}) async {
+    final q = [if (from != null) 'from=${_iso(from)}', if (to != null) 'to=${_iso(to)}'].join('&');
+    return _list(await _request('GET', '${_progress(ws, client)}/measurements${q.isEmpty ? '' : '?$q'}'))
+        .map(MeasurementInfo.fromJson)
+        .toList();
+  }
+
+  Future<MeasurementInfo> saveMeasurement(String ws, String client,
+          {String? id, required DateTime measuredOn, required Map<String, double?> values, String notes = ''}) async =>
+      MeasurementInfo.fromJson(_map(await _request(id == null ? 'POST' : 'PUT',
+          '${_progress(ws, client)}/measurements${id == null ? '' : '/$id'}', {
+        'measured_on': _iso(measuredOn),
+        for (final e in values.entries)
+          if (e.value != null) e.key: e.value,
+        'notes': notes,
+      })));
+
+  Future<void> deleteMeasurement(String ws, String client, String id) =>
+      _request('DELETE', '${_progress(ws, client)}/measurements/$id');
+
+  Future<List<ExerciseDone>> exercisesDone(String ws, String client) async =>
+      _list(await _request('GET', '${_progress(ws, client)}/exercises')).map(ExerciseDone.fromJson).toList();
+
+  Future<ExerciseHistory> exerciseHistory(String ws, String client, String exerciseId,
+      {DateTime? from, DateTime? to}) async {
+    final q = [if (from != null) 'from=${_iso(from)}', if (to != null) 'to=${_iso(to)}'].join('&');
+    return ExerciseHistory.fromJson(
+        _map(await _request('GET', '${_progress(ws, client)}/exercises/$exerciseId${q.isEmpty ? '' : '?$q'}')));
+  }
+
+  Future<List<GoalInfo>> goals(String ws, String client) async =>
+      _list(await _request('GET', '${_progress(ws, client)}/goals')).map(GoalInfo.fromJson).toList();
+
+  Future<GoalInfo> goal(String ws, String client, String id) async =>
+      GoalInfo.fromJson(_map(await _request('GET', '${_progress(ws, client)}/goals/$id')));
+
+  Future<GoalInfo> createGoal(String ws, String client, Map<String, dynamic> body) async =>
+      GoalInfo.fromJson(_map(await _request('POST', '${_progress(ws, client)}/goals', body)));
+
+  Future<GoalInfo> updateGoal(String ws, String client, String id, Map<String, dynamic> body) async =>
+      GoalInfo.fromJson(_map(await _request('PATCH', '${_progress(ws, client)}/goals/$id', body)));
+
+  Future<GoalInfo> addGoalNote(String ws, String client, String id, String note) async =>
+      GoalInfo.fromJson(_map(await _request('POST', '${_progress(ws, client)}/goals/$id/notes', {'note': note})));
+
+  Future<List<ProgressNoteInfo>> progressNotes(String ws, String client) async =>
+      _list(await _request('GET', '${_progress(ws, client)}/notes')).map(ProgressNoteInfo.fromJson).toList();
+
+  Future<void> addProgressNote(String ws, String client, String body, {bool visibleToClient = true}) =>
+      _request('POST', '${_progress(ws, client)}/notes', {'body': body, 'visible_to_client': visibleToClient});
+
+  Future<bool> photoConsent(String ws, String client) async =>
+      (_map(await _request('GET', '${_progress(ws, client)}/consent'))['progress_photos']) == true;
+
+  Future<bool> setPhotoConsent(String ws, String client, {required bool granted, bool deletePhotos = false}) async =>
+      (_map(await _request('PUT', '${_progress(ws, client)}/consent',
+              {'granted': granted, 'delete_photos': deletePhotos}))['progress_photos']) ==
+          true;
+
+  Future<List<PhotoInfo>> photos(String ws, String client) async =>
+      _list(await _request('GET', '${_progress(ws, client)}/photos')).map(PhotoInfo.fromJson).toList();
+
+  Future<PhotoInfo> uploadPhoto(String ws, String client,
+          {required Uint8List bytes, required String view, required DateTime takenOn, String customLabel = '', String notes = ''}) async =>
+      PhotoInfo.fromJson(_map(await _request('POST', '${_progress(ws, client)}/photos', {
+        'view': view,
+        'custom_label': customLabel,
+        'taken_on': _iso(takenOn),
+        'notes': notes,
+        'image_base64': base64Encode(bytes),
+      })));
+
+  /// The image bytes, fetched with the user's login. Photos never have public URLs.
+  Future<Uint8List> photoBytes(String ws, String client, String photoId) async {
+    final request = http.Request('GET', Uri.parse('$_serverUrl/api/v1${_progress(ws, client)}/photos/$photoId/image'));
+    request.headers['Authorization'] = 'Bearer ${await _tokenProvider()}';
+    final http.Response response;
+    try {
+      response = await _client.send(request).then(http.Response.fromStream).timeout(_timeout);
+    } on TimeoutException {
+      throw PlatformApiException(0, 'timeout', 'The photo took too long to load.');
+    } on http.ClientException {
+      throw PlatformApiException(0, 'offline', 'Cannot reach the FitCoach server.');
+    }
+    if (response.statusCode != 200) {
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } on FormatException {
+        decoded = null;
+      }
+      throw _error(response.statusCode, decoded);
+    }
+    return response.bodyBytes;
+  }
+
+  Future<void> deletePhoto(String ws, String client, String photoId) =>
+      _request('DELETE', '${_progress(ws, client)}/photos/$photoId');
+
+  Future<GymProgressAnalytics> gymProgressAnalytics(String ws) async =>
+      GymProgressAnalytics.fromJson(_map(await _request('GET', '/workspaces/$ws/progress-analytics')));
 
   // --------------------------------------------------------- notifications
 

@@ -7,6 +7,7 @@ import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
 import 'platform_ui.dart';
+import 'progress_screens.dart';
 import 'team_screen.dart';
 import 'workspace_settings_screen.dart';
 
@@ -193,11 +194,14 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
         tooltip: 'Actions for ${c.displayName}',
         icon: const Icon(Icons.more_vert, color: FitCoachColors.textMuted),
         onSelected: (action) => switch (action) {
+          'progress' => _openProgress(c),
           'assign' => _assign(c, trainers),
           'release' => _release(c),
           _ => _remove(c),
         },
         itemBuilder: (_) => [
+          if (_coaches(c))
+            const PopupMenuItem(value: 'progress', child: Text('View progress')),
           if (widget.canAssign && trainers.isNotEmpty)
             const PopupMenuItem(value: 'assign', child: Text('Change trainer')),
           if (widget.isGym && !widget.canAssign)
@@ -210,6 +214,25 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
             ),
         ],
       );
+
+  /// Progress is private to the client and their own trainer, so gym
+  /// owners and managers only get it for clients they coach themselves.
+  bool _coaches(ClientInfo c) {
+    if (!widget.canAssign) return true; // trainers only see their own clients
+    return c.trainerMemberId != null && _myMemberIds.contains(c.trainerMemberId);
+  }
+
+  Set<String> _myMemberIds = const {};
+
+  Future<void> _openProgress(ClientInfo c) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ClientProgressScreen(
+          workspaceId: widget.workspaceId,
+          clientMemberId: c.memberId,
+          clientName: c.displayName,
+          isTrainer: true,
+        ),
+      ));
 
   Future<bool> _confirm(String title, String body, String action) async =>
       await showDialog<bool>(
@@ -277,9 +300,11 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
         padding: const EdgeInsets.only(bottom: 10),
         child: FcCard(
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-          onTap: widget.canAssign && trainers.isNotEmpty
-              ? () => _assign(c, trainers)
-              : null,
+          onTap: !widget.canAssign
+              ? () => _openProgress(c)
+              : trainers.isNotEmpty
+                  ? () => _assign(c, trainers)
+                  : null,
           child: Row(
             children: [
               CircleAvatar(
@@ -315,14 +340,25 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
       );
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<_ClientsData>(
+  Widget build(BuildContext context) {
+    _myMemberIds = ref
+            .watch(platformProvider)
+            .value
+            ?.rolesIn(widget.workspaceId)
+            .map((m) => m.memberId)
+            .toSet() ??
+        const <String>{};
+    return _buildList(context);
+  }
+
+  Widget _buildList(BuildContext context) => FutureBuilder<_ClientsData>(
         future: _future,
         builder: (context, snapshot) {
           final children = <Widget>[
             FcHeading('Clients',
                 subtitle: widget.canAssign
                     ? 'Everyone training at this gym. Tap a client to choose their trainer.'
-                    : 'People you coach.',
+                    : 'People you coach. Tap a client to see their progress.',
                 actionLabel: 'Invite',
                 onAction: _invite),
           ];

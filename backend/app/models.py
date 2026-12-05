@@ -5,12 +5,13 @@ UUIDs are stored as 36-char strings and enums as checked strings.
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -503,3 +504,162 @@ class ExerciseSet(Base):
     distance_m: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     session_exercise: Mapped[SessionExercise] = relationship(back_populates="sets")
+
+
+# ------------------------------------------------------- client progression
+
+MEASUREMENT_FIELDS = ("weight_kg", "body_fat_pct", "waist_cm", "chest_cm", "arm_left_cm",
+                      "arm_right_cm", "thigh_left_cm", "thigh_right_cm", "hip_cm")
+GOAL_CATEGORIES = ("body_weight", "body_fat", "waist", "strength", "sessions", "general")
+GOAL_STATUSES = ("not_started", "in_progress", "completed", "paused", "cancelled")
+PHOTO_VIEWS = ("front", "side", "back", "custom")
+CONSENT_SCOPES = ("progress_photos",)
+
+
+class BodyMeasurement(Base):
+    """One measuring occasion. New measurements add rows; corrections are
+    audited with the previous values and deletions are soft."""
+
+    __tablename__ = "body_measurements"
+    __table_args__ = (
+        CheckConstraint("recorded_by_role IN ('trainer', 'client')", name="ck_measure_role"),
+        CheckConstraint("weight_kg IS NULL OR weight_kg BETWEEN 20 AND 400", name="ck_measure_weight"),
+        CheckConstraint("body_fat_pct IS NULL OR body_fat_pct BETWEEN 2 AND 75", name="ck_measure_fat"),
+        CheckConstraint(" AND ".join(f"({f} IS NULL OR {f} BETWEEN 10 AND 300)" for f in (
+            "waist_cm", "chest_cm", "arm_left_cm", "arm_right_cm", "thigh_left_cm",
+            "thigh_right_cm", "hip_cm")), name="ck_measure_lengths"),
+        CheckConstraint(" OR ".join(f"{f} IS NOT NULL" for f in MEASUREMENT_FIELDS),
+                        name="ck_measure_has_value"),
+        Index("ix_measurements_client_date", "client_member_id", "measured_on"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    client_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"))
+    # The trainer member who recorded it (None when the client recorded it).
+    trainer_member_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspace_members.id"), nullable=True)
+    recorded_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    recorded_by_role: Mapped[str] = mapped_column(String(10))
+    measured_on: Mapped[date] = mapped_column(Date)
+    weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    body_fat_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    waist_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    chest_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    arm_left_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    arm_right_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    thigh_left_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    thigh_right_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hip_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class FitnessGoal(Base):
+    __tablename__ = "fitness_goals"
+    __table_args__ = (
+        CheckConstraint(_in("category", GOAL_CATEGORIES), name="ck_goals_category"),
+        CheckConstraint(_in("status", GOAL_STATUSES), name="ck_goals_status"),
+        CheckConstraint("category <> 'strength' OR exercise_id IS NOT NULL",
+                        name="ck_goals_strength_exercise"),
+        CheckConstraint("target_date IS NULL OR target_date >= start_date", name="ck_goals_dates"),
+        Index("ix_goals_client_status", "client_member_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    client_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"))
+    created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    category: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text, default="")
+    exercise_id: Mapped[str | None] = mapped_column(ForeignKey("exercises.id"), nullable=True)
+    unit: Mapped[str] = mapped_column(String(16), default="")
+    start_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    target_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Only for general goals; measurable goals read their current value from data.
+    manual_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    start_date: Mapped[date] = mapped_column(Date)
+    target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="in_progress")
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class GoalUpdate(Base):
+    """Progress history: notes, status changes and recorded values."""
+
+    __tablename__ = "goal_updates"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    goal_id: Mapped[str] = mapped_column(ForeignKey("fitness_goals.id"), index=True)
+    author_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[str] = mapped_column(Text, default="")
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    from_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProgressNote(Base):
+    """Trainer observations on a client's progress."""
+
+    __tablename__ = "progress_notes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    client_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"), index=True)
+    author_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    body: Mapped[str] = mapped_column(Text)
+    visible_to_client: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ClientConsent(Base):
+    """A client's permission for their trainer(s) in one workspace, e.g. to
+    take and view progress photos. Revoking keeps the record (revoked_at)."""
+
+    __tablename__ = "client_consents"
+    __table_args__ = (
+        CheckConstraint(_in("scope", CONSENT_SCOPES), name="ck_consents_scope"),
+        Index("ix_consents_client_scope", "client_member_id", "scope"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    client_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"))
+    scope: Mapped[str] = mapped_column(String(32))
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProgressPhoto(Base):
+    """Metadata for a private photo. The image lives in private storage under
+    storage_key and is only ever streamed through an authorised request."""
+
+    __tablename__ = "progress_photos"
+    __table_args__ = (
+        CheckConstraint(_in("view", PHOTO_VIEWS), name="ck_photos_view"),
+        CheckConstraint("content_type IN ('image/jpeg', 'image/png')", name="ck_photos_type"),
+        CheckConstraint("byte_size > 0", name="ck_photos_size"),
+        Index("ix_photos_client_date", "client_member_id", "taken_on"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    client_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"))
+    uploaded_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    uploaded_by_role: Mapped[str] = mapped_column(String(10))
+    view: Mapped[str] = mapped_column(String(10))
+    custom_label: Mapped[str] = mapped_column(String(60), default="")
+    taken_on: Mapped[date] = mapped_column(Date)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    storage_key: Mapped[str] = mapped_column(String(80), unique=True)
+    content_type: Mapped[str] = mapped_column(String(20))
+    byte_size: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

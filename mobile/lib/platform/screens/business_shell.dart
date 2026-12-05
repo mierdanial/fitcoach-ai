@@ -15,6 +15,7 @@ import 'platform_ui.dart';
 import 'schedule_screen.dart';
 import 'team_screen.dart';
 import 'training_screens.dart';
+import 'progress_screens.dart';
 import 'workspace_dashboard_screen.dart';
 import 'workspace_settings_screen.dart';
 
@@ -261,6 +262,18 @@ List<Widget> platformDrawerItems(
             Navigator.pop(context);
             Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => const MyTrainingScreen(),
+            ));
+          },
+        ),
+      if (me.memberships.any((m) => m.role == 'client'))
+        ListTile(
+          leading: const Icon(Icons.insights_outlined),
+          title: const Text('My progress'),
+          subtitle: const Text('Measurements, goals and photos'),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const MyProgressScreen(),
             ));
           },
         ),

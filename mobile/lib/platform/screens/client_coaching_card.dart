@@ -13,6 +13,7 @@ import 'my_coaching_screen.dart';
 import 'training_screens.dart';
 import 'onboarding_screens.dart';
 import 'platform_ui.dart';
+import 'progress_screens.dart';
 
 class _CoachingSummary {
   final List<CoachingInfo> trainers;
@@ -147,6 +148,17 @@ class _ClientCoachingCardState extends ConsumerState<ClientCoachingCard> {
                               '${data.training!.weekStreak > 1 ? ' · ${data.training!.weekStreak}-week streak' : ''}'),
                         ),
                         TextButton(onPressed: () => _open(const MyTrainingScreen()), child: const Text('View')),
+                      ],
+                    ),
+                  ],
+                  if (trainer != null) ...[
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        const Icon(Icons.insights_outlined, color: FitCoachColors.teal, size: 20),
+                        const SizedBox(width: 10),
+                        const Expanded(child: Text('My progress: measurements, goals and photos')),
+                        TextButton(onPressed: () => _open(const MyProgressScreen()), child: const Text('Open')),
                       ],
                     ),
                   ],

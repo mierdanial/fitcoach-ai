@@ -90,3 +90,6 @@ Thumbs.db
 
 # Preorder exports (personal data)
 preorders*.csv
+
+# Private progress photos (never commit)
+backend/private_media/

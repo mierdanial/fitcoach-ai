@@ -24,6 +24,15 @@ def _fresh_token_cache():
     clear_verification_cache()
 
 
+@pytest.fixture(autouse=True)
+def _private_photo_dir(tmp_path, monkeypatch):
+    """Progress photos in tests go to a temporary private folder."""
+    from app.platform import photo_store
+    store = photo_store.LocalPhotoStore(tmp_path / "private_media")
+    monkeypatch.setattr(photo_store, "photo_store", lambda: store)
+    return store
+
+
 @pytest.fixture
 def engine(tmp_path):
     url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"

@@ -9,6 +9,7 @@ import '../platform_models.dart';
 import '../scheduling_models.dart';
 import 'appointment_widgets.dart';
 import 'platform_ui.dart';
+import 'progress_screens.dart';
 import 'workspace_settings_screen.dart';
 
 /// Overview for gym owners/managers (business view) and trainers (own book).
@@ -192,6 +193,21 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
                       ],
                     ),
                   ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        FcCard(
+          key: const Key('open-progress-analytics'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => GymProgressAnalyticsScreen(workspaceId: widget.workspaceId),
+          )),
+          child: const Row(
+            children: [
+              FcIconTile(Icons.insights_outlined, color: FitCoachColors.teal),
+              SizedBox(width: 14),
+              Expanded(child: Text('Client progression: training activity and goals across the gym')),
+              Icon(Icons.chevron_right, color: FitCoachColors.textMuted),
             ],
           ),
         ),

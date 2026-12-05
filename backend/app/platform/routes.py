@@ -384,3 +384,7 @@ router.include_router(_scheduling_router)
 from .training_routes import router as _training_router  # noqa: E402
 
 router.include_router(_training_router)
+
+from .progress_routes import router as _progress_router  # noqa: E402
+
+router.include_router(_progress_router)

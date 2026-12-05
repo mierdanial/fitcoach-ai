@@ -670,3 +670,148 @@ class TrainingSummaryOut(BaseModel):
     by_client: list[dict]
     recent: list[SessionOut]
     to_record: list[dict] = []
+
+
+# ------------------------------------------------------ client progression
+
+GoalCategory = Literal["body_weight", "body_fat", "waist", "strength", "sessions", "general"]
+GoalStatus = Literal["not_started", "in_progress", "completed", "paused", "cancelled"]
+PhotoView = Literal["front", "side", "back", "custom"]
+
+
+class MeasurementIn(Strict):
+    measured_on: _date
+    weight_kg: float | None = Field(default=None, ge=20, le=400)
+    body_fat_pct: float | None = Field(default=None, ge=2, le=75)
+    waist_cm: float | None = Field(default=None, ge=10, le=300)
+    chest_cm: float | None = Field(default=None, ge=10, le=300)
+    arm_left_cm: float | None = Field(default=None, ge=10, le=300)
+    arm_right_cm: float | None = Field(default=None, ge=10, le=300)
+    thigh_left_cm: float | None = Field(default=None, ge=10, le=300)
+    thigh_right_cm: float | None = Field(default=None, ge=10, le=300)
+    hip_cm: float | None = Field(default=None, ge=10, le=300)
+    notes: str = Field(default="", max_length=1000)
+
+    def model_post_init(self, _context) -> None:
+        fields = ("weight_kg", "body_fat_pct", "waist_cm", "chest_cm", "arm_left_cm",
+                  "arm_right_cm", "thigh_left_cm", "thigh_right_cm", "hip_cm")
+        if all(getattr(self, f) is None for f in fields):
+            raise ValueError("record at least one measurement")
+
+
+class MeasurementOut(BaseModel):
+    id: str
+    measured_on: _date
+    weight_kg: float | None
+    body_fat_pct: float | None
+    waist_cm: float | None
+    chest_cm: float | None
+    arm_left_cm: float | None
+    arm_right_cm: float | None
+    thigh_left_cm: float | None
+    thigh_right_cm: float | None
+    hip_cm: float | None
+    notes: str
+    recorded_by_role: str
+    recorded_by_name: str
+    can_edit: bool
+    created_at: datetime
+
+
+class GoalIn(Strict):
+    category: GoalCategory
+    title: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    exercise_id: str | None = None
+    unit: str = Field(default="", max_length=16)
+    start_value: float | None = Field(default=None, ge=0, le=100000)
+    target_value: float | None = Field(default=None, ge=0, le=100000)
+    manual_value: float | None = Field(default=None, ge=0, le=100000)
+    start_date: _date | None = None
+    target_date: _date | None = None
+    status: GoalStatus = "in_progress"
+
+    _clean = field_validator("title")(classmethod(lambda cls, v: _clean_name(v)))
+
+
+class GoalPatch(Strict):
+    title: str | None = Field(default=None, min_length=2, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    target_value: float | None = Field(default=None, ge=0, le=100000)
+    manual_value: float | None = Field(default=None, ge=0, le=100000)
+    target_date: _date | None = None
+    status: GoalStatus | None = None
+    note: str = Field(default="", max_length=2000)
+
+
+class GoalNoteIn(Strict):
+    note: str = Field(min_length=1, max_length=2000)
+
+
+class GoalUpdateOut(BaseModel):
+    note: str
+    value: float | None
+    from_status: str | None
+    to_status: str | None
+    author_name: str
+    at: datetime
+
+
+class GoalOut(BaseModel):
+    id: str
+    category: str
+    title: str
+    description: str
+    exercise_id: str | None
+    exercise_name: str | None
+    unit: str
+    start_value: float | None
+    target_value: float | None
+    current_value: float | None
+    progress_pct: float | None
+    start_date: _date
+    target_date: _date | None
+    status: str
+    completed_at: datetime | None
+    updates: list[GoalUpdateOut] = []
+
+
+class ProgressNoteIn(Strict):
+    body: str = Field(min_length=1, max_length=4000)
+    visible_to_client: bool = True
+
+
+class ProgressNoteOut(BaseModel):
+    id: str
+    body: str
+    visible_to_client: bool
+    author_name: str
+    created_at: datetime
+
+
+class ConsentIn(Strict):
+    granted: bool
+    # When withdrawing: also erase every existing progress photo.
+    delete_photos: bool = False
+
+
+class PhotoIn(Strict):
+    view: PhotoView
+    custom_label: str = Field(default="", max_length=60)
+    taken_on: _date
+    notes: str = Field(default="", max_length=1000)
+    # JPEG or PNG, base64-encoded, up to 8 MB decoded.
+    image_base64: str = Field(min_length=8, max_length=11_500_000)
+
+
+class PhotoOut(BaseModel):
+    id: str
+    view: str
+    custom_label: str
+    taken_on: _date
+    notes: str
+    uploaded_by_role: str
+    can_delete: bool
+    content_type: str
+    byte_size: int
+    created_at: datetime

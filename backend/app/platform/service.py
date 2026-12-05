@@ -280,6 +280,8 @@ def remove_member(db: Session, ctx: WorkspaceContext, actor: User, member_id: st
     revoke_invitations_from(db, ctx.workspace.id, member)
     if member.role == "client":
         close_client_links(db, member)
+        from .progress import purge_photos
+        purge_photos(db, actor, member, reason="client removed from workspace")
     if member.role in ("client", "trainer"):
         from .scheduling import cancel_future_for
         cancel_future_for(db, actor, member, reason=f"{member.role.title()} removed from workspace.")
@@ -827,6 +829,8 @@ def leave_workspace(db: Session, user: User, workspace_id: str) -> None:
     close_client_links(db, member)
     from .scheduling import cancel_future_for
     cancel_future_for(db, user, member, reason="Client left the workspace.")
+    from .progress import purge_photos
+    purge_photos(db, user, member, reason="client left the workspace")
     audit(db, user, "client.left", "workspace_member", member.id, workspace_id)
 
 
