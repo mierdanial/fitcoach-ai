@@ -4,6 +4,8 @@ import '../../auth/auth_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
+import '../platform_api.dart';
+import 'billing_screens.dart' show showPlanIssueDialog;
 
 /// Page scaffold shared by the platform screens: brand background, centred
 /// content and a readable maximum width on tablets and desktop.
@@ -150,13 +152,20 @@ Future<void> confirmSignOut(BuildContext context) async {
   }
 }
 
-/// Runs an async action with a busy flag and shows any error as a snackbar.
+/// Runs an async action and shows any error as a snackbar. When the plan is
+/// the problem (a limit, a feature, an inactive subscription) it explains
+/// that instead and offers owners a way to upgrade.
 Future<bool> runGuarded(BuildContext context, Future<void> Function() action) async {
   try {
     await action();
     return true;
   } catch (error) {
-    if (context.mounted) showMessage(context, error);
+    if (!context.mounted) return false;
+    if (error is PlatformApiException && error.isPlanIssue) {
+      await showPlanIssueDialog(context, error);
+    } else {
+      showMessage(context, error);
+    }
     return false;
   }
 }

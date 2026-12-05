@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 import httpx
@@ -94,9 +96,48 @@ async def lifespan(
     app.state.rag = rag_service
     app.state.llm = llm_service
 
+    # ----------------------------------------------
+    # BILLING CYCLE (trials, renewals, retries, grace)
+    # ----------------------------------------------
+
+    billing_task = None
+    if settings.billing_cycle_minutes > 0:
+        billing_task = asyncio.create_task(_billing_loop(settings.billing_cycle_minutes))
+
     yield
 
+    if billing_task is not None:
+        billing_task.cancel()
     await http_client.aclose()
+
+
+def _run_billing_cycle_once() -> dict:
+    from .db import _session_factory
+    from .platform.billing import run_billing_cycle
+    session = _session_factory()()
+    try:
+        result = run_billing_cycle(session)
+        session.commit()
+        return result
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+async def _billing_loop(minutes: int) -> None:
+    log = logging.getLogger("fitcoach.billing")
+    while True:
+        try:
+            result = await asyncio.to_thread(_run_billing_cycle_once)
+            if any(result.values()):
+                log.info("Billing cycle: %s", result)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # keep the loop alive; the next run retries
+            log.exception("Billing cycle failed")
+        await asyncio.sleep(minutes * 60)
 
 
 # ======================================================

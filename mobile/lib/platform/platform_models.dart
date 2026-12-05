@@ -51,11 +51,16 @@ class PlatformUser {
   final String displayName;
   final AccountType? accountType;
 
+  /// FitCoach staff who manage plans and subscriptions. The server decides;
+  /// this only shows the menu entry.
+  final bool isPlatformAdmin;
+
   const PlatformUser({
     required this.id,
     required this.email,
     required this.displayName,
     required this.accountType,
+    this.isPlatformAdmin = false,
   });
 
   factory PlatformUser.fromJson(Map<String, dynamic> json) => PlatformUser(
@@ -63,6 +68,7 @@ class PlatformUser {
         email: _str(json['email']),
         displayName: _str(json['display_name']),
         accountType: accountTypeFromWire(json['account_type']),
+        isPlatformAdmin: json['is_platform_admin'] == true,
       );
 }
 

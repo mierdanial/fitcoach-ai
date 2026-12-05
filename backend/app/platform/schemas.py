@@ -132,6 +132,7 @@ class UserOut(BaseModel):
     email: str
     display_name: str
     account_type: AccountType | None
+    is_platform_admin: bool = False
 
 
 class MembershipOut(BaseModel):
@@ -815,3 +816,62 @@ class PhotoOut(BaseModel):
     content_type: str
     byte_size: int
     created_at: datetime
+
+
+# ================================================== Phase 5: billing
+
+Interval = Literal["month", "year"]
+
+
+class TrialIn(Strict):
+    plan_code: str = Field(min_length=3, max_length=40)
+    interval: Interval = "month"
+
+
+class CheckoutIn(Strict):
+    plan_code: str = Field(min_length=3, max_length=40)
+    interval: Interval = "month"
+
+
+class CancelIn(Strict):
+    reason: str = Field(default="", max_length=300)
+
+
+class BillingAccessIn(Strict):
+    managers_see_billing: bool
+
+
+class SandboxOutcomeIn(Strict):
+    outcome: Literal["succeed", "succeed_then_decline", "fail", "pending"]
+
+
+class PlanIn(Strict):
+    code: str = Field(min_length=3, max_length=40)
+    segment: Literal["trainer", "gym"]
+    name: str = Field(min_length=2, max_length=60)
+    description: str = Field(default="", max_length=2000)
+    monthly_price_cents: int = Field(ge=0, le=10_000_000)
+    annual_price_cents: int = Field(ge=0, le=100_000_000)
+    is_active: bool = True
+    sort_order: int = Field(default=0, ge=0, le=1000)
+    features: list[str] = Field(default_factory=list, max_length=40)
+    limits: dict[str, int | None] = Field(default_factory=dict)
+
+
+class PlanPatch(Strict):
+    name: str | None = Field(default=None, min_length=2, max_length=60)
+    description: str | None = Field(default=None, max_length=2000)
+    monthly_price_cents: int | None = Field(default=None, ge=0, le=10_000_000)
+    annual_price_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    is_active: bool | None = None
+    sort_order: int | None = Field(default=None, ge=0, le=1000)
+    features: list[str] | None = Field(default=None, max_length=40)
+    limits: dict[str, int | None] | None = None
+
+
+class SuspendIn(Strict):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class RefundIn(Strict):
+    amount_cents: int | None = Field(default=None, gt=0)

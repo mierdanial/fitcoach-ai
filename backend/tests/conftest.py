@@ -33,6 +33,25 @@ def _private_photo_dir(tmp_path, monkeypatch):
     return store
 
 
+FULL_PLAN = {"solo": "trainer_pro_plus", "gym": "gym_enterprise"}
+
+
+@pytest.fixture(autouse=True)
+def _billing_auto_trial(request, monkeypatch):
+    """Workspaces created by earlier modules' tests start on a real trial of
+    the fullest plan, so those tests run under real entitlement checks.
+    Billing tests opt out with @pytest.mark.billing and choose plans themselves."""
+    from app.platform import billing, payment_gateways
+    payment_gateways.reset_gateways()
+    if request.node.get_closest_marker("billing") is None:
+        def trial(db, workspace, user):
+            plan = billing.plan_by_code(db, FULL_PLAN[workspace.type])
+            billing.start_trial(db, workspace, user, plan, check_eligibility=False)
+        monkeypatch.setattr(billing, "after_workspace_created", trial)
+    yield
+    payment_gateways.reset_gateways()
+
+
 @pytest.fixture
 def engine(tmp_path):
     url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
@@ -172,3 +191,7 @@ def solo(actor):
     ws = create_workspace(trainer, "solo", "Sam Strength Coaching")
     return {"ws": ws, "trainer": trainer,
             "trainer_member": membership(trainer.me(), ws["id"], "trainer")}
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "billing: test manages workspace subscriptions itself")

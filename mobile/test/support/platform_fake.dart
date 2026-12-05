@@ -27,6 +27,7 @@ class FakePlatformServer {
     routes['GET /workspaces/w1/members'] = (_) => [];
     routes['GET /workspaces/w1/invitations'] = (_) => [];
     routes['GET /workspaces/w1/dashboard'] = (_) => dashboardJson();
+    routes['GET /workspaces/w1/entitlements'] = (_) => entitlementsJson();
     routes['GET /me/coaching'] = (_) => [];
     routes['GET /me/connections'] = (_) => [];
     routes['GET /me/appointments'] = (_) => [];
@@ -185,4 +186,38 @@ Map<String, dynamic> dashboardJson({
       'activity': activity,
       'trainer_code': trainerCode,
       'recent_clients': recentClients,
+    };
+
+/// Entitlements in the server's shape; defaults to a paid, unrestricted plan.
+Map<String, dynamic> entitlementsJson({
+  String status = 'active',
+  String access = 'full',
+  String reason = 'active',
+  String planCode = 'gym_enterprise',
+  String planName = 'Gym Enterprise',
+  List<String> features = const [
+    'appointments', 'training_sessions', 'basic_progression', 'progress_photos',
+    'attendance_tracking', 'advanced_analytics',
+  ],
+  Map<String, int?> limits = const {'max_clients': 1000, 'max_trainers': 25, 'max_branches': 5},
+  Map<String, int> usage = const {
+    'clients': 0, 'trainers': 0, 'pending_clients': 0, 'pending_trainers': 0, 'branches': 1,
+  },
+  List<Map<String, dynamic>> overLimits = const [],
+  String? trialEndsAt,
+  String? accessUntil,
+  String? graceEndsAt,
+}) =>
+    {
+      'status': status,
+      'access': access,
+      'reason': reason,
+      'plan': status == 'none' ? null : {'code': planCode, 'name': planName},
+      'features': features,
+      'limits': limits,
+      'usage': usage,
+      'over_limits': overLimits,
+      'trial_ends_at': trialEndsAt,
+      'access_until': accessUntil,
+      'grace_ends_at': graceEndsAt,
     };

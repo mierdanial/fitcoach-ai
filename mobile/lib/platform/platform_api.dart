@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 import '../core/network/api_client.dart';
+import 'billing_models.dart';
 import 'platform_models.dart';
 import 'progress_models.dart';
 import 'scheduling_models.dart';
@@ -17,7 +18,18 @@ class PlatformApiException implements Exception {
   final String code;
   final String message;
 
-  PlatformApiException(this.status, this.code, this.message);
+  /// True when changing plan would fix this (only sent to workspace owners).
+  final bool upgrade;
+
+  PlatformApiException(this.status, this.code, this.message, {this.upgrade = false});
+
+  /// The workspace's plan, not the request, is the problem.
+  bool get isPlanIssue => const {
+        'plan_limit_reached',
+        'feature_not_in_plan',
+        'subscription_required',
+        'subscription_inactive',
+      }.contains(code);
 
   @override
   String toString() => message;
@@ -93,7 +105,8 @@ class PlatformApi {
     final detail = decoded is Map ? decoded['detail'] : null;
     if (detail is Map) {
       return PlatformApiException(status, detail['code']?.toString() ?? 'error',
-          detail['message']?.toString() ?? 'Something went wrong.');
+          detail['message']?.toString() ?? 'Something went wrong.',
+          upgrade: detail['upgrade'] == true);
     }
     if (detail is List && detail.isNotEmpty) {
       // FastAPI validation errors: name the first field that failed.
@@ -592,6 +605,115 @@ class PlatformApi {
   Future<DashboardInfo> dashboard(String workspaceId) async =>
       DashboardInfo.fromJson(
           _map(await _request('GET', '/workspaces/$workspaceId/dashboard')));
+
+  // --------------------------------------------------------------- billing
+
+  Future<PlanCatalog> plans({String? segment}) async => PlanCatalog.fromJson(
+      _map(await _request('GET', '/billing/plans${segment == null ? '' : '?segment=$segment'}')));
+
+  Future<Entitlements> entitlements(String workspaceId) async =>
+      Entitlements.fromJson(_map(await _request('GET', '/workspaces/$workspaceId/entitlements')));
+
+  Future<BillingOverview> billing(String workspaceId) async =>
+      BillingOverview.fromJson(_map(await _request('GET', '/workspaces/$workspaceId/billing')));
+
+  Future<BillingOverview> startTrial(String workspaceId, String planCode, String interval) async =>
+      BillingOverview.fromJson(_map(await _request('POST', '/workspaces/$workspaceId/billing/trial',
+          {'plan_code': planCode, 'interval': interval})));
+
+  Future<PaymentRecord> checkout(String workspaceId, String planCode, String interval) async =>
+      PaymentRecord.fromJson(_map(await _request('POST', '/workspaces/$workspaceId/billing/checkout',
+          {'plan_code': planCode, 'interval': interval})));
+
+  Future<PlanChangeResult> changePlan(String workspaceId, String planCode, String interval) async =>
+      PlanChangeResult.fromJson(_map(await _request('POST',
+          '/workspaces/$workspaceId/billing/change-plan', {'plan_code': planCode, 'interval': interval})));
+
+  Future<BillingOverview> cancelSubscription(String workspaceId, {String reason = ''}) async =>
+      BillingOverview.fromJson(_map(await _request(
+          'POST', '/workspaces/$workspaceId/billing/cancel', {'reason': reason})));
+
+  Future<BillingOverview> resumeSubscription(String workspaceId) async =>
+      BillingOverview.fromJson(_map(await _request('POST', '/workspaces/$workspaceId/billing/resume')));
+
+  Future<bool> setManagersSeeBilling(String workspaceId, bool value) async =>
+      (_map(await _request('PUT', '/workspaces/$workspaceId/billing/access',
+          {'managers_see_billing': value}))['managers_see_billing']) == true;
+
+  Future<PaymentRecord> payment(String workspaceId, String transactionId) async =>
+      PaymentRecord.fromJson(
+          _map(await _request('GET', '/workspaces/$workspaceId/billing/transactions/$transactionId')));
+
+  Future<List<PaymentRecord>> payments(String workspaceId) async =>
+      _list(await _request('GET', '/workspaces/$workspaceId/billing/payments'))
+          .map(PaymentRecord.fromJson)
+          .toList();
+
+  Future<List<InvoiceSummary>> invoices(String workspaceId) async =>
+      _list(await _request('GET', '/workspaces/$workspaceId/billing/invoices'))
+          .map(InvoiceSummary.fromJson)
+          .toList();
+
+  Future<InvoiceSummary> invoice(String workspaceId, String invoiceId) async => InvoiceSummary.fromJson(
+      _map(await _request('GET', '/workspaces/$workspaceId/billing/invoices/$invoiceId')));
+
+  Future<List<SubscriptionHistoryEntry>> billingHistory(String workspaceId) async =>
+      _list(await _request('GET', '/workspaces/$workspaceId/billing/history'))
+          .map(SubscriptionHistoryEntry.fromJson)
+          .toList();
+
+  /// Test checkout only: the server turns the outcome into a signed sandbox
+  /// event and processes it like a real provider webhook.
+  Future<PaymentRecord> completeSandboxPayment(
+          String workspaceId, String transactionId, String outcome) async =>
+      PaymentRecord.fromJson(_map(await _request('POST',
+          '/workspaces/$workspaceId/billing/sandbox/$transactionId/complete', {'outcome': outcome})));
+
+  // ----------------------------------------------------- platform admin
+
+  Future<AdminOverview> adminBillingOverview() async =>
+      AdminOverview.fromJson(_map(await _request('GET', '/admin/billing/overview')));
+
+  Future<AdminPlanCatalog> adminPlans() async =>
+      AdminPlanCatalog.fromJson(_map(await _request('GET', '/admin/plans')));
+
+  Future<BillingPlan> adminUpdatePlan(String code, Map<String, Object?> changes) async =>
+      BillingPlan.fromJson(_map(await _request('PATCH', '/admin/plans/$code', changes)));
+
+  Future<BillingPlan> adminCreatePlan(Map<String, Object?> plan) async =>
+      BillingPlan.fromJson(_map(await _request('POST', '/admin/plans', plan)));
+
+  Future<Map<String, dynamic>> adminBillingSettings() async =>
+      _map(await _request('GET', '/admin/billing/settings'));
+
+  Future<Map<String, dynamic>> adminUpdateBillingSettings(Map<String, Object?> changes) async =>
+      _map(await _request('PUT', '/admin/billing/settings', changes));
+
+  Future<List<AdminSubscription>> adminSubscriptions({String? status}) async =>
+      _list(await _request('GET', '/admin/subscriptions${status == null ? '' : '?status=$status'}'))
+          .map(AdminSubscription.fromJson)
+          .toList();
+
+  Future<AdminSubscription> adminSuspend(String subscriptionId, String reason) async =>
+      AdminSubscription.fromJson(_map(
+          await _request('POST', '/admin/subscriptions/$subscriptionId/suspend', {'reason': reason})));
+
+  Future<AdminSubscription> adminReinstate(String subscriptionId) async => AdminSubscription.fromJson(
+      _map(await _request('POST', '/admin/subscriptions/$subscriptionId/reinstate')));
+
+  Future<List<PaymentRecord>> adminTransactions({String? status}) async =>
+      _list(await _request('GET', '/admin/transactions${status == null ? '' : '?status=$status'}'))
+          .map(PaymentRecord.fromJson)
+          .toList();
+
+  Future<PaymentRecord> adminRefund(String transactionId, {int? amountCents}) async =>
+      PaymentRecord.fromJson(_map(await _request('POST', '/admin/transactions/$transactionId/refund',
+          {if (amountCents != null) 'amount_cents': amountCents})));
+
+  Future<Map<String, int>> adminRunBillingCycle() async => {
+        for (final e in _map(await _request('POST', '/admin/billing/run-cycle')).entries)
+          e.key: (e.value as num?)?.toInt() ?? 0,
+      };
 
   void dispose() => _client.close();
 }

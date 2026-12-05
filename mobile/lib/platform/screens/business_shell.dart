@@ -6,6 +6,7 @@ import '../../screens/app_shell.dart';
 import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
+import 'billing_screens.dart';
 import 'clients_screen.dart';
 import 'client_booking_screens.dart';
 import 'my_coaching_screen.dart';
@@ -120,6 +121,18 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
     final tabs = _tabs(me);
     final index = _index.clamp(0, tabs.length - 1);
     final workspace = me.rolesIn(widget.workspaceId).firstOrNull;
+    final isOwner = me.rolesIn(widget.workspaceId).any((m) => m.role == 'owner');
+
+    // A new workspace starts by choosing a plan (trial or payment). Read
+    // errors never block the app: the server still enforces the plan.
+    final entitlements = ref.watch(entitlementsProvider(widget.workspaceId)).value;
+    if (isOwner && entitlements != null && !entitlements.hasPlan) {
+      return PlanPickerScreen(
+        key: ValueKey('plans-${widget.workspaceId}'),
+        workspaceId: widget.workspaceId,
+        drawer: PlatformDrawer(me: me, currentWorkspaceId: widget.workspaceId),
+      );
+    }
 
     return FcBackground(
       child: Scaffold(
@@ -144,9 +157,16 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),
-              child: KeyedSubtree(
-                key: ValueKey('${widget.workspaceId}-${tabs[index].label}'),
-                child: tabs[index].build(context),
+              child: Column(
+                children: [
+                  WorkspaceBillingBanner(workspaceId: widget.workspaceId, isOwner: isOwner),
+                  Expanded(
+                    child: KeyedSubtree(
+                      key: ValueKey('${widget.workspaceId}-${tabs[index].label}'),
+                      child: tabs[index].build(context),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -253,6 +273,32 @@ List<Widget> platformDrawerItems(
             },
           ),
       ],
+      if (currentWorkspaceId != null &&
+          me.rolesIn(currentWorkspaceId).any((m) =>
+              m.role == 'owner' || (m.role == 'manager' && m.isGym)))
+        ListTile(
+          leading: const Icon(Icons.workspace_premium_outlined),
+          title: const Text('Billing & subscription'),
+          subtitle: const Text('Plan, payments and invoices'),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => BillingScreen(workspaceId: currentWorkspaceId),
+            ));
+          },
+        ),
+      if (me.user.isPlatformAdmin)
+        ListTile(
+          leading: const Icon(Icons.admin_panel_settings_outlined),
+          title: const Text('Platform admin'),
+          subtitle: const Text('Plans, subscriptions and revenue'),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const AdminBillingScreen(),
+            ));
+          },
+        ),
       if (me.memberships.any((m) => m.role == 'client'))
         ListTile(
           leading: const Icon(Icons.fitness_center),

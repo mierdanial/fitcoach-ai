@@ -216,6 +216,8 @@ def create_workspace(db: Session, user: User, type_: str, name: str) -> Workspac
     if type_ == "solo":
         add_member(db, workspace, user, "trainer")
     audit(db, user, "workspace.created", "workspace", workspace.id, workspace.id, type=type_)
+    from . import billing
+    billing.after_workspace_created(db, workspace, user)
     return workspace
 
 
@@ -377,6 +379,12 @@ def create_invitation(db: Session, ctx: WorkspaceContext, actor: User, email: st
     elif trainer_member_id is not None:
         raise errors.invalid("trainer_not_allowed", "Only client invitations name a trainer.")
 
+    if role in ("client", "trainer"):
+        # Pending invitations count too, so a plan cannot be over-invited.
+        from . import billing
+        billing.check_limit(db, ctx.workspace, "max_clients" if role == "client" else "max_trainers",
+                            include_pending=True, for_owner="owner" in ctx.roles)
+
     existing_user = _user_by_email(db, email)
     if existing_user is not None:
         already = db.scalar(select(WorkspaceMember.id).where(
@@ -469,6 +477,14 @@ def assign_client(db: Session, workspace: Workspace, actor: User,
 def accept_invitation(db: Session, user: User, invitation_id: str) -> WorkspaceMember:
     invitation = _own_pending_invitation(db, user, invitation_id)
     workspace = invitation.workspace
+    if invitation.role in ("client", "trainer"):
+        already = db.scalar(select(WorkspaceMember.id).where(
+            WorkspaceMember.workspace_id == workspace.id, WorkspaceMember.user_id == user.id,
+            WorkspaceMember.role == invitation.role, WorkspaceMember.status == "active"))
+        if not already:
+            from . import billing
+            billing.check_limit(db, workspace, "max_clients" if invitation.role == "client"
+                                else "max_trainers", for_owner=False)
     member = add_member(db, workspace, user, invitation.role)
     if invitation.role == "client" and invitation.trainer_member_id:
         trainer = db.get(WorkspaceMember, invitation.trainer_member_id)
@@ -617,6 +633,9 @@ def decide_request(db: Session, ctx: WorkspaceContext, actor: User, request_id: 
                     "This client already trains with another trainer here. "
                     "A gym manager can reassign them.",
                 )
+        if existing is None:
+            from . import billing
+            billing.check_limit(db, ctx.workspace, "max_clients", for_owner="owner" in ctx.roles)
         client = add_member(db, ctx.workspace, client_user, "client")
         assign_client(db, ctx.workspace, actor, trainer, client)
 

@@ -4,7 +4,7 @@ All routes require a verified Firebase user. Workspace routes resolve the
 caller's membership first; non-members get 404 so workspace IDs reveal nothing.
 """
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from ..auth import require_firebase_user
@@ -54,10 +54,15 @@ def current_user(
 
 def workspace_context(
     workspace_id: str,
+    request: Request,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> WorkspaceContext:
-    return service.load_context(db, user, workspace_id)
+    ctx = service.load_context(db, user, workspace_id)
+    # Subscription status, plan features and inactive-account rules, in one place.
+    from .billing import enforce_request
+    enforce_request(db, ctx, request.method, request.url.path)
+    return ctx
 
 
 # ----------------------------------------------------------------- helpers
@@ -65,7 +70,7 @@ def workspace_context(
 
 def _user_out(user: User) -> UserOut:
     return UserOut(id=user.id, email=user.email, display_name=user.display_name,
-                   account_type=user.account_type)
+                   account_type=user.account_type, is_platform_admin=bool(user.is_platform_admin))
 
 
 def _membership_out(m: WorkspaceMember) -> MembershipOut:
@@ -388,3 +393,7 @@ router.include_router(_training_router)
 from .progress_routes import router as _progress_router  # noqa: E402
 
 router.include_router(_progress_router)
+
+from .billing_routes import router as _billing_router  # noqa: E402
+
+router.include_router(_billing_router)

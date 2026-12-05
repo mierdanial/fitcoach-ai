@@ -325,6 +325,9 @@ def complete(db: Session, ctx: WorkspaceContext, actor: User, s: TrainingSession
         raise errors.conflict("not_started", "You can complete a session once it has started.")
     if not s.exercises or not any(e.sets for e in s.exercises):
         raise errors.invalid("no_exercises", "Record at least one exercise with a set first.")
+    if attendance != "attended":
+        from .billing import require_feature
+        require_feature(db, ctx, "attendance_tracking")  # 'late' is attendance tracking
     s.status, s.attendance = "completed", attendance
     s.completed_at = utcnow()
     s.shared_with_client = True

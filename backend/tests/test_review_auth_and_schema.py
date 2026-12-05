@@ -74,10 +74,18 @@ def test_every_platform_route_requires_authentication(client):
     paths = client.app.openapi()["paths"]
     calls = [(method.upper(), path) for path, ops in paths.items() for method in ops]
     assert len(calls) >= 40  # platform + scheduling endpoints
+    # Payment providers call the webhook without a user token; it is
+    # authenticated by the provider's signature instead (checked below).
+    public = {("POST", "/api/v1/billing/webhooks/{provider}")}
     for method, path in calls:
+        if (method, path) in public:
+            continue
         url = re.sub(r"\{[^}]+\}", "x", path)
         response = client.request(method, url, json={})
         assert response.status_code == 401, (method, path, response.status_code)
+    unsigned = client.post("/api/v1/billing/webhooks/sandbox", json={"id": "evt", "type": "payment.succeeded"})
+    assert unsigned.status_code == 400
+    assert unsigned.json()["detail"]["code"] == "invalid_signature"
 
 
 def test_migrations_upgrade_a_database_that_already_has_data(tmp_path):

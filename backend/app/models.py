@@ -92,6 +92,8 @@ class Workspace(Base):
     allow_any_trainer_booking: Mapped[bool] = mapped_column(Boolean, default=False)
     # Gym setting: owners and managers may read trainers' private session notes.
     admins_see_private_notes: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Gym managers see the owner's billing only when the owner allows it.
+    managers_see_billing: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -335,6 +337,10 @@ NOTIFICATION_KINDS = (
     "booking_requested", "booking_confirmed", "booking_declined", "booking_cancelled",
     "booking_withdrawn", "booking_rescheduled", "booking_booked", "cancel_requested",
     "reschedule_requested", "change_declined", "time_changed",
+    # Billing (sent to the workspace owner)
+    "trial_ending", "trial_ended", "payment_succeeded", "payment_failed",
+    "subscription_suspended", "subscription_expired", "subscription_cancelled",
+    "plan_changed", "renewal_due",
 )
 
 
@@ -663,3 +669,253 @@ class ProgressPhoto(Base):
     content_type: Mapped[str] = mapped_column(String(20))
     byte_size: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ================================================== Phase 5: subscriptions
+
+PLAN_SEGMENTS = ("trainer", "gym")
+BILLING_INTERVALS = ("month", "year")
+SUBSCRIPTION_STATUSES = ("trialing", "active", "past_due", "suspended", "cancelled", "expired")
+TRANSACTION_KINDS = ("initial", "renewal", "upgrade", "reactivation")
+TRANSACTION_STATUSES = ("pending", "succeeded", "failed", "cancelled", "refunded",
+                        "partially_refunded")
+
+
+class SubscriptionPlan(Base):
+    """A sellable plan. Prices, features and limits are data the platform
+    administrator edits; nothing in the code fixes them."""
+
+    __tablename__ = "subscription_plans"
+    __table_args__ = (
+        CheckConstraint(_in("segment", PLAN_SEGMENTS), name="ck_plans_segment"),
+        CheckConstraint("monthly_price_cents >= 0 AND annual_price_cents >= 0", name="ck_plans_price"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(40), unique=True)
+    segment: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(60))
+    description: Mapped[str] = mapped_column(Text, default="")
+    currency: Mapped[str] = mapped_column(String(3), default="MYR")
+    monthly_price_cents: Mapped[int] = mapped_column(Integer)
+    annual_price_cents: Mapped[int] = mapped_column(Integer)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)  # offered to new customers
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    features: Mapped[list["PlanFeature"]] = relationship(
+        back_populates="plan", cascade="all, delete-orphan")
+    limits: Mapped[list["PlanLimit"]] = relationship(
+        back_populates="plan", cascade="all, delete-orphan")
+
+
+class PlanFeature(Base):
+    __tablename__ = "plan_features"
+    __table_args__ = (UniqueConstraint("plan_id", "feature_key", name="uq_plan_feature"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("subscription_plans.id"), index=True)
+    feature_key: Mapped[str] = mapped_column(String(40))
+
+    plan: Mapped[SubscriptionPlan] = relationship(back_populates="features")
+
+
+class PlanLimit(Base):
+    """A usage limit; value None means unlimited."""
+
+    __tablename__ = "plan_limits"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "limit_key", name="uq_plan_limit"),
+        CheckConstraint("value IS NULL OR value >= 0", name="ck_plan_limit_value"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("subscription_plans.id"), index=True)
+    limit_key: Mapped[str] = mapped_column(String(40))
+    value: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    plan: Mapped[SubscriptionPlan] = relationship(back_populates="limits")
+
+
+class BillingSetting(Base):
+    """Platform-wide billing policy (trial length, grace period, retries)."""
+
+    __tablename__ = "billing_settings"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+class WorkspaceSubscription(Base):
+    """The one subscription a business workspace has. Clients never pay."""
+
+    __tablename__ = "workspace_subscriptions"
+    __table_args__ = (
+        CheckConstraint(_in("status", SUBSCRIPTION_STATUSES), name="ck_subs_status"),
+        CheckConstraint(_in("billing_interval", BILLING_INTERVALS), name="ck_subs_interval"),
+        Index("ix_subs_status", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), unique=True)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("subscription_plans.id"))
+    billing_interval: Mapped[str] = mapped_column(String(5), default="month")
+    status: Mapped[str] = mapped_column(String(12))
+    trial_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    current_period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancel_reason: Mapped[str] = mapped_column(String(300), default="")
+    past_due_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    grace_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retry_count: Mapped[int] = mapped_column(Integer, default=0)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspended_reason: Mapped[str] = mapped_column(String(300), default="")
+    expired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A downgrade or interval change waits for the end of the paid period.
+    scheduled_plan_id: Mapped[str | None] = mapped_column(
+        ForeignKey("subscription_plans.id"), nullable=True)
+    scheduled_interval: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    provider: Mapped[str] = mapped_column(String(20), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    workspace: Mapped[Workspace] = relationship()
+    plan: Mapped[SubscriptionPlan] = relationship(foreign_keys=[plan_id])
+    scheduled_plan: Mapped[SubscriptionPlan | None] = relationship(foreign_keys=[scheduled_plan_id])
+
+
+class TrialClaim(Base):
+    """One free trial per person per segment, keyed on a normalised e-mail so
+    'a.b+1@gmail.com' and 'ab@gmail.com' count as the same person."""
+
+    __tablename__ = "trial_claims"
+    __table_args__ = (UniqueConstraint("email_key", "segment", name="uq_trial_claim"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    email_key: Mapped[str] = mapped_column(String(64))
+    segment: Mapped[str] = mapped_column(String(10))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BillingCustomer(Base):
+    """The workspace's customer record at the payment provider. Holds only
+    provider references and a display label, never card numbers."""
+
+    __tablename__ = "billing_customers"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_customer_id", name="uq_billing_customer_ref"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), unique=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    provider_customer_id: Mapped[str] = mapped_column(String(120))
+    payment_method_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    payment_method_label: Mapped[str] = mapped_column(String(60), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class PaymentTransaction(Base):
+    """One payment attempt. Only verified provider events change its status."""
+
+    __tablename__ = "payment_transactions"
+    __table_args__ = (
+        CheckConstraint(_in("kind", TRANSACTION_KINDS), name="ck_tx_kind"),
+        CheckConstraint(_in("status", TRANSACTION_STATUSES), name="ck_tx_status"),
+        CheckConstraint("amount_cents >= 0 AND refunded_cents >= 0", name="ck_tx_amounts"),
+        UniqueConstraint("provider", "provider_ref", name="uq_tx_provider_ref"),
+        Index("ix_tx_workspace_created", "workspace_id", "created_at"),
+        Index("ix_tx_status", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"))
+    subscription_id: Mapped[str] = mapped_column(ForeignKey("workspace_subscriptions.id"), index=True)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("subscription_plans.id"))
+    billing_interval: Mapped[str] = mapped_column(String(5))
+    kind: Mapped[str] = mapped_column(String(14))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="MYR")
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    provider: Mapped[str] = mapped_column(String(20))
+    provider_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    provider_payment_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    checkout_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    failure_reason: Mapped[str] = mapped_column(String(300), default="")
+    refunded_cents: Mapped[int] = mapped_column(Integer, default=0)
+    period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    initiated_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    plan: Mapped[SubscriptionPlan] = relationship()
+
+
+class Invoice(Base):
+    """Issued for each successful payment; a snapshot that later plan or
+    name changes never alter."""
+
+    __tablename__ = "invoices"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    number: Mapped[str] = mapped_column(String(30), unique=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    subscription_id: Mapped[str] = mapped_column(ForeignKey("workspace_subscriptions.id"))
+    transaction_id: Mapped[str] = mapped_column(ForeignKey("payment_transactions.id"), unique=True)
+    status: Mapped[str] = mapped_column(String(20), default="paid")  # paid | refunded | partially_refunded
+    description: Mapped[str] = mapped_column(String(200))
+    plan_name: Mapped[str] = mapped_column(String(60))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    refunded_cents: Mapped[int] = mapped_column(Integer, default=0)
+    currency: Mapped[str] = mapped_column(String(3))
+    period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    billed_to_name: Mapped[str] = mapped_column(String(120))
+    billed_to_email: Mapped[str] = mapped_column(String(320))
+    workspace_name: Mapped[str] = mapped_column(String(120))
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SubscriptionEvent(Base):
+    """Append-only history of every subscription change."""
+
+    __tablename__ = "subscription_events"
+    __table_args__ = (Index("ix_sub_events_sub_created", "subscription_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    subscription_id: Mapped[str] = mapped_column(ForeignKey("workspace_subscriptions.id"))
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"))
+    kind: Mapped[str] = mapped_column(String(40))
+    from_status: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    actor_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PaymentWebhookEvent(Base):
+    """Every verified provider event, recorded once. The unique key makes a
+    duplicate delivery a no-op."""
+
+    __tablename__ = "payment_webhook_events"
+    __table_args__ = (UniqueConstraint("provider", "event_id", name="uq_webhook_event"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    provider: Mapped[str] = mapped_column(String(20))
+    event_id: Mapped[str] = mapped_column(String(120))
+    event_type: Mapped[str] = mapped_column(String(80))
+    payload_sha256: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(12))  # processed | ignored | failed
+    detail: Mapped[str] = mapped_column(String(300), default="")
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -75,6 +75,31 @@ class Settings(BaseSettings):
     private_media_dir: str = ""
 
     # ==================================================
+    # BILLING
+    # ==================================================
+
+    # "sandbox" (built-in test gateway) or "stripe". Sandbox never moves money.
+    billing_provider: str = "sandbox"
+    # The sandbox lets the app simulate checkout outcomes; switch it off in
+    # production so nothing can fake a payment.
+    billing_sandbox_enabled: bool = True
+    sandbox_webhook_secret: str = ""
+    # Live payments stay off until the business owner explicitly approves.
+    # While False, live provider keys are refused.
+    billing_live_mode: bool = False
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_api_base: str = "https://api.stripe.com"
+    # Comma-separated Stripe Checkout methods, e.g. "card" or "card,fpx".
+    stripe_payment_methods: str = "card"
+    # Where the provider's hosted checkout returns the customer.
+    billing_return_url: str = "http://localhost:8000/api/v1/billing/return"
+    # How often the API moves subscriptions along (0 disables the loop).
+    billing_cycle_minutes: int = 60
+    # Seller shown on invoices and receipts.
+    billing_company_name: str = "FitCoach AI"
+
+    # ==================================================
     # ENVIRONMENT VARIABLES
     # ==================================================
 

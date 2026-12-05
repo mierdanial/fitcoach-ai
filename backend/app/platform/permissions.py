@@ -26,6 +26,12 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "dashboard.business": frozenset({"owner", "manager"}),
     # View and manage every trainer's availability and appointments (gyms).
     "schedule.manage_all": frozenset({"owner", "manager"}),
+    # The owner's subscription and invoices. Managers only when the owner
+    # turns on workspace.managers_see_billing (checked in billing_routes).
+    "billing.view": frozenset({"owner", "manager"}),
+    "billing.manage": frozenset({"owner"}),
+    # Plan features and limits without prices, so staff screens can adapt.
+    "entitlements.view": frozenset({"owner", "manager", "trainer"}),
 }
 
 # Permissions that only make sense in a gym workspace (a solo workspace has
