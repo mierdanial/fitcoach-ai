@@ -16,6 +16,14 @@ from app.db import get_db, make_engine, run_migrations
 from app.platform.routes import router as platform_router
 
 
+@pytest.fixture(autouse=True)
+def _fresh_token_cache():
+    from app.auth import clear_verification_cache
+    clear_verification_cache()
+    yield
+    clear_verification_cache()
+
+
 @pytest.fixture
 def engine(tmp_path):
     url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"

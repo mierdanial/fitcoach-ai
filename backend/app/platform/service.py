@@ -649,6 +649,9 @@ def set_client_trainer(db: Session, ctx: WorkspaceContext, actor: User, client_m
         current = current_trainer_of(db, client.id)
         if current is not None:
             current.ended_at = utcnow()
+            from .scheduling import cancel_open_requests_with
+            cancel_open_requests_with(db, actor, client, current.trainer_member_id,
+                                      "Client no longer assigned to this trainer.")
             audit(db, actor, "client.unassigned", "trainer_client_assignment", current.id,
                   ctx.workspace.id)
         return client
@@ -656,6 +659,11 @@ def set_client_trainer(db: Session, ctx: WorkspaceContext, actor: User, client_m
     if (trainer is None or trainer.workspace_id != ctx.workspace.id
             or trainer.role != "trainer" or trainer.status != "active"):
         raise errors.invalid("trainer_not_found", "That trainer is not in this workspace.")
+    previous = current_trainer_of(db, client.id)
+    if previous is not None and previous.trainer_member_id != trainer.id:
+        from .scheduling import cancel_open_requests_with
+        cancel_open_requests_with(db, actor, client, previous.trainer_member_id,
+                                  "Client reassigned to another trainer.")
     assign_client(db, ctx.workspace, actor, trainer, client)
     return client
 

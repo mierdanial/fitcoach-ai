@@ -1,6 +1,8 @@
 """Firebase ID-token verification shared by every authenticated endpoint."""
 
 import asyncio
+import threading
+import time
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -14,6 +16,55 @@ from firebase_admin import auth as firebase_auth
 bearer_scheme = HTTPBearer(
     auto_error=False,
 )
+
+# Tokens that passed the full check (signature, expiry, revocation, disabled
+# account) recently. Re-checking revocation costs a ~250 ms call to Firebase,
+# so a token is re-checked at most once a minute: a disabled or signed-out
+# account loses access within REVOCATION_RECHECK_SECONDS.
+REVOCATION_RECHECK_SECONDS = 60
+_MAX_CACHED_TOKENS = 10_000
+_verified: dict[str, tuple[float, dict]] = {}
+_verified_lock = threading.Lock()
+
+
+def clear_verification_cache() -> None:
+    with _verified_lock:
+        _verified.clear()
+
+
+def _cached(token: str) -> dict | None:
+    now = time.monotonic()
+    with _verified_lock:
+        entry = _verified.get(token)
+        if entry is None:
+            return None
+        if entry[0] <= now:
+            del _verified[token]
+            return None
+        return entry[1]
+
+
+def _remember(token: str, decoded: dict) -> None:
+    now = time.monotonic()
+    ttl = REVOCATION_RECHECK_SECONDS
+    exp = decoded.get("exp")
+    if isinstance(exp, (int, float)):
+        ttl = min(ttl, max(0.0, exp - time.time()))
+    with _verified_lock:
+        if len(_verified) >= _MAX_CACHED_TOKENS:
+            for key in [k for k, (until, _) in _verified.items() if until <= now] or list(_verified)[:1000]:
+                _verified.pop(key, None)
+        _verified[token] = (now + ttl, decoded)
+
+
+def _verify(token: str) -> dict:
+    """Full Firebase check, at most once a minute per token."""
+    decoded = _cached(token)
+    if decoded is None:
+        decoded = firebase_auth.verify_id_token(token, check_revoked=True)
+        if decoded.get("email_verified", False):
+            _remember(token, decoded)
+    return decoded
 
 
 async def require_firebase_user(
@@ -65,10 +116,9 @@ async def require_firebase_user(
         # Firebase verification is synchronous.
         # Run it in another thread so it does not
         # block FastAPI's event loop.
-        decoded_token = await asyncio.to_thread(
-            firebase_auth.verify_id_token,
-            token,
-        )
+        # _verify also asks Firebase whether the account was disabled or
+        # signed out everywhere (re-checked at least once a minute).
+        decoded_token = await asyncio.to_thread(_verify, token)
 
         uid = decoded_token.get(
             'uid'

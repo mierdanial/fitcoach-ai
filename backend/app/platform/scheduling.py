@@ -605,3 +605,16 @@ def cancel_future_for(db: Session, actor: User, member: WorkspaceMember,
         appointment.change_request = None
         appointment.requested_starts_at = appointment.requested_ends_at = None
         _event(db, appointment, actor, "cancelled", before, reason)
+
+
+def cancel_open_requests_with(db: Session, actor: User, client: WorkspaceMember,
+                              trainer_member_id: str, reason: str) -> None:
+    """When a client moves to another trainer (or none), booking requests still
+    waiting for the old trainer are closed; confirmed sessions stay booked."""
+    for appointment in db.scalars(select(Appointment).where(
+        Appointment.client_member_id == client.id,
+        Appointment.trainer_member_id == trainer_member_id,
+        Appointment.status == "pending",
+    )):
+        appointment.status = "cancelled"
+        _event(db, appointment, actor, "cancelled", "pending", reason)

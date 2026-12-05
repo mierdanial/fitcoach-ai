@@ -13,7 +13,8 @@ from app.db import Base
 
 
 def _call(monkeypatch, decoded=None, error=None, scheme="Bearer", token="t"):
-    def verify(_token):
+    def verify(_token, check_revoked=False):
+        assert check_revoked, "revocation must be checked on every request"
         if error:
             raise error
         return decoded
