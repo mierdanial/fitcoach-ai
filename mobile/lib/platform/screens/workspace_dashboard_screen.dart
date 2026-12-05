@@ -210,8 +210,15 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
           style: const TextStyle(color: FitCoachColors.textSecondary),
         ),
         const SizedBox(height: 20),
-        if (d.pendingRequests > 0 || d.pendingBookings > 0 || d.conflicts > 0) ...[
+        if (d.pendingRequests > 0 || d.pendingBookings > 0 || d.conflicts > 0 ||
+            d.sessionsToRecord > 0 || d.draftSessions > 0) ...[
           _AttentionCard(items: [
+            if (d.sessionsToRecord > 0)
+              _Attention('${d.sessionsToRecord} past session${_s(d.sessionsToRecord)} to record',
+                  'Record', () => widget.onOpenTab('Training')),
+            if (d.draftSessions > 0)
+              _Attention('${d.draftSessions} draft session${_s(d.draftSessions)} to finish',
+                  'Open', () => widget.onOpenTab('Training')),
             if (d.conflicts > 0)
               _Attention('${d.conflicts} booking${_s(d.conflicts)} clash with your changed hours or days off',
                   'Fix', () => widget.onOpenTab('Schedule')),

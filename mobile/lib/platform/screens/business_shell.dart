@@ -14,6 +14,7 @@ import 'onboarding_screens.dart';
 import 'platform_ui.dart';
 import 'schedule_screen.dart';
 import 'team_screen.dart';
+import 'training_screens.dart';
 import 'workspace_dashboard_screen.dart';
 import 'workspace_settings_screen.dart';
 
@@ -67,6 +68,14 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
                     .where((m) => m.role == 'trainer')
                     .firstOrNull
                     ?.memberId,
+              )),
+      _Tab(
+          'Training',
+          Icons.fitness_center,
+          (_) => TrainingScreen(
+                workspaceId: widget.workspaceId,
+                isAdmin: isGymAdmin,
+                isTrainer: roles.contains('trainer'),
               )),
       _Tab(
           'Clients',
@@ -144,6 +153,10 @@ class _BusinessShellState extends ConsumerState<BusinessShell> {
         bottomNavigationBar: tabs.length < 2
             ? null
             : NavigationBar(
+                // Six tabs for gym admins: show only the selected label so none are cut off.
+                labelBehavior: tabs.length > 5
+                    ? NavigationDestinationLabelBehavior.onlyShowSelected
+                    : NavigationDestinationLabelBehavior.alwaysShow,
                 selectedIndex: index,
                 onDestinationSelected: (i) => setState(() => _index = i),
                 destinations: [
@@ -239,6 +252,18 @@ List<Widget> platformDrawerItems(
             },
           ),
       ],
+      if (me.memberships.any((m) => m.role == 'client'))
+        ListTile(
+          leading: const Icon(Icons.fitness_center),
+          title: const Text('My training'),
+          subtitle: const Text('Sessions your trainer recorded'),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const MyTrainingScreen(),
+            ));
+          },
+        ),
       if (me.memberships.any((m) => m.role == 'client'))
         ListTile(
           leading: const Icon(Icons.event_available_outlined),

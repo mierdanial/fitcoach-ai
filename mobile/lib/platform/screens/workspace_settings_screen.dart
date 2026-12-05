@@ -96,6 +96,10 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
           const SizedBox(height: 16),
           _TimezoneCard(workspaceId: widget.workspaceId),
         ],
+        if (isOwner && workspace.isGym) ...[
+          const SizedBox(height: 16),
+          _PrivateNotesCard(workspaceId: widget.workspaceId),
+        ],
         if (workspace.isGym && roles.any((m) => m.role == 'owner' || m.role == 'manager')) ...[
           const SizedBox(height: 16),
           _BookingSettingCard(workspaceId: widget.workspaceId),
@@ -261,5 +265,46 @@ class _TimezoneCardState extends ConsumerState<_TimezoneCard> {
                 ],
                 onChanged: _set,
               ),
+      );
+}
+
+
+/// Gym owner setting: may owners and managers read trainers' private notes?
+class _PrivateNotesCard extends ConsumerStatefulWidget {
+  final String workspaceId;
+  const _PrivateNotesCard({required this.workspaceId});
+
+  @override
+  ConsumerState<_PrivateNotesCard> createState() => _PrivateNotesCardState();
+}
+
+class _PrivateNotesCardState extends ConsumerState<_PrivateNotesCard> {
+  bool? _value;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(platformApiProvider).adminsSeePrivateNotes(widget.workspaceId).then((v) {
+      if (mounted) setState(() => _value = v);
+    }, onError: (_) {});
+  }
+
+  Future<void> _set(bool value) async {
+    final before = _value;
+    setState(() => _value = value);
+    final ok = await runGuarded(
+        context, () => ref.read(platformApiProvider).setAdminsSeePrivateNotes(widget.workspaceId, value));
+    if (!ok && mounted) setState(() => _value = before);
+  }
+
+  @override
+  Widget build(BuildContext context) => FcCard(
+        padding: EdgeInsets.zero,
+        child: SwitchListTile(
+          title: const Text('Managers can read private session notes'),
+          subtitle: const Text('When off, only the trainer who wrote them can read them.'),
+          value: _value ?? false,
+          onChanged: _value == null ? null : _set,
+        ),
       );
 }

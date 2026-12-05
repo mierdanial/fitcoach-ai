@@ -10,7 +10,9 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Appointment, User
+from sqlalchemy import select
+
+from ..models import Appointment, TrainingSession, User
 from . import scheduling as sched
 from .permissions import WorkspaceContext
 from .schemas import (
@@ -81,6 +83,7 @@ def appointment_out(db: Session, a: Appointment, can_manage: bool,
         updated_at=as_utc(a.updated_at),
         conflict=(sched.conflict_of(db, a, rules_cache if rules_cache is not None else {})
                   if can_manage else None),
+        **_training_link(db, a, can_manage),
         starts_at=as_utc(a.starts_at), ends_at=as_utc(a.ends_at),
         local_start=sched.local_naive(a.starts_at, ws), local_end=sched.local_naive(a.ends_at, ws),
         duration_minutes=int((as_utc(a.ends_at) - as_utc(a.starts_at)).total_seconds() // 60),
@@ -98,6 +101,15 @@ def appointment_out(db: Session, a: Appointment, can_manage: bool,
             actor_name=db.get(User, e.actor_user_id).display_name, at=as_utc(e.created_at),
         ) for e in sched.history(db, a)] if with_history else [],
     )
+
+
+def _training_link(db: Session, a: Appointment, can_manage: bool) -> dict:
+    record = db.scalar(select(TrainingSession).where(TrainingSession.appointment_id == a.id))
+    if record is None:
+        return {"training_session_id": None, "attendance": None}
+    visible = can_manage or record.status == "completed" or record.shared_with_client
+    return {"training_session_id": record.id if visible else None,
+            "attendance": record.attendance if visible and record.attendance != "unknown" else None}
 
 
 def _out(db: Session, ctx: WorkspaceContext, a: Appointment, with_history=True,
@@ -186,7 +198,8 @@ def patch_booking_settings(body: BookingSettingUpdate,
     w = ctx.workspace
     return WorkspaceOut(id=w.id, type=w.type, name=w.name, timezone=w.timezone, status=w.status,
                         my_roles=sorted(ctx.roles),
-                        allow_any_trainer_booking=w.allow_any_trainer_booking)
+                        allow_any_trainer_booking=w.allow_any_trainer_booking,
+                        admins_see_private_notes=w.admins_see_private_notes)
 
 
 # ------------------------------------------------------------ appointments

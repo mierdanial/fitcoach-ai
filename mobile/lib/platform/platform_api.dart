@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../core/network/api_client.dart';
 import 'platform_models.dart';
 import 'scheduling_models.dart';
+import 'training_models.dart';
 
 /// Error from the platform API, with the server's machine-readable code.
 class PlatformApiException implements Exception {
@@ -360,6 +361,106 @@ class PlatformApi {
 
   Future<void> setWorkspaceTimezone(String ws, String timezone) =>
       _request('PATCH', '/workspaces/$ws', {'timezone': timezone});
+
+  // ------------------------------------------------------------- training
+
+  Future<List<ExerciseInfo>> exercises(String ws, {String? query, String? category}) async {
+    final params = [
+      if (query != null && query.trim().isNotEmpty) 'q=${Uri.encodeQueryComponent(query.trim())}',
+      if (category != null) 'category=$category',
+    ].join('&');
+    return _list(await _request('GET', '/workspaces/$ws/exercises${params.isEmpty ? '' : '?$params'}'))
+        .map(ExerciseInfo.fromJson)
+        .toList();
+  }
+
+  Future<ExerciseInfo> createExercise(String ws,
+          {required String name,
+          required String category,
+          required String measure,
+          String muscleGroup = '',
+          String equipment = '',
+          String instructions = ''}) async =>
+      ExerciseInfo.fromJson(_map(await _request('POST', '/workspaces/$ws/exercises', {
+        'name': name.trim(),
+        'category': category,
+        'measure': measure,
+        'muscle_group': muscleGroup.trim(),
+        'equipment': equipment.trim(),
+        'instructions': instructions.trim(),
+      })));
+
+  Future<TrainingSessionInfo> createSession(String ws,
+          {String? appointmentId,
+          String? clientMemberId,
+          DateTime? startsAt,
+          int? durationMinutes,
+          String sessionType = 'personal_training'}) async =>
+      TrainingSessionInfo.fromJson(_map(await _request('POST', '/workspaces/$ws/training-sessions', {
+        if (appointmentId != null) 'appointment_id': appointmentId,
+        if (clientMemberId != null) 'client_member_id': clientMemberId,
+        if (startsAt != null) 'starts_at': startsAt.toUtc().toIso8601String(),
+        if (durationMinutes != null) 'duration_minutes': durationMinutes,
+        'session_type': sessionType,
+      })));
+
+  Future<List<TrainingSessionInfo>> sessions(String ws,
+      {String? clientMemberId, String? trainerMemberId, String? status, DateTime? from, DateTime? to}) async {
+    final params = [
+      if (clientMemberId != null) 'client_member_id=$clientMemberId',
+      if (trainerMemberId != null) 'trainer_member_id=$trainerMemberId',
+      if (status != null) 'status=$status',
+      if (from != null) 'from=${Uri.encodeQueryComponent(from.toUtc().toIso8601String())}',
+      if (to != null) 'to=${Uri.encodeQueryComponent(to.toUtc().toIso8601String())}',
+    ].join('&');
+    return _list(await _request('GET', '/workspaces/$ws/training-sessions${params.isEmpty ? '' : '?$params'}'))
+        .map(TrainingSessionInfo.fromJson)
+        .toList();
+  }
+
+  Future<TrainingSessionInfo> session(String ws, String id) async =>
+      TrainingSessionInfo.fromJson(_map(await _request('GET', '/workspaces/$ws/training-sessions/$id')));
+
+  /// Saves the whole session: details, notes and the full ordered exercise list.
+  Future<TrainingSessionInfo> saveSession(String ws, String id,
+          {DateTime? startsAt,
+          int? durationMinutes,
+          String? sessionType,
+          String? notes,
+          String? trainerFeedback,
+          String? privateNotes,
+          List<SessionExerciseData>? exercises}) async =>
+      TrainingSessionInfo.fromJson(_map(await _request('PUT', '/workspaces/$ws/training-sessions/$id', {
+        if (startsAt != null) 'starts_at': startsAt.toUtc().toIso8601String(),
+        if (durationMinutes != null) 'duration_minutes': durationMinutes,
+        if (sessionType != null) 'session_type': sessionType,
+        if (notes != null) 'notes': notes,
+        if (trainerFeedback != null) 'trainer_feedback': trainerFeedback,
+        if (privateNotes != null) 'private_notes': privateNotes,
+        if (exercises != null) 'exercises': [for (final e in exercises) e.toJson()],
+      })));
+
+  Future<TrainingSessionInfo> sessionAction(String ws, String id, String action,
+          {String? attendance}) async =>
+      TrainingSessionInfo.fromJson(_map(await _request('POST', '/workspaces/$ws/training-sessions/$id/$action',
+          attendance == null ? <String, dynamic>{} : {'attendance': attendance})));
+
+  Future<TrainingSummaryInfo> trainingSummary(String ws) async =>
+      TrainingSummaryInfo.fromJson(_map(await _request('GET', '/workspaces/$ws/training-summary')));
+
+  Future<(ConsistencyInfo, List<TrainingSessionInfo>)> myTraining() async {
+    final data = _map(await _request('GET', '/me/training'));
+    return (
+      ConsistencyInfo.fromJson(Map<String, dynamic>.from(data['consistency'] as Map)),
+      [for (final s in data['sessions'] as List) TrainingSessionInfo.fromJson(Map<String, dynamic>.from(s as Map))],
+    );
+  }
+
+  Future<bool> adminsSeePrivateNotes(String ws) async =>
+      (_map(await _request('GET', '/workspaces/$ws'))['admins_see_private_notes']) == true;
+
+  Future<void> setAdminsSeePrivateNotes(String ws, bool value) =>
+      _request('PATCH', '/workspaces/$ws/training-settings', {'admins_see_private_notes': value});
 
   // --------------------------------------------------------- notifications
 

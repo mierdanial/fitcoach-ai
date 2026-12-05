@@ -163,6 +163,7 @@ class WorkspaceOut(BaseModel):
     status: str
     my_roles: list[str]
     allow_any_trainer_booking: bool = False
+    admins_see_private_notes: bool = False
 
 
 class MemberOut(BaseModel):
@@ -268,6 +269,10 @@ class DashboardOut(BaseModel):
     upcoming_sessions_7d: int = 0
     pending_bookings: int = 0
     conflicts: int = 0
+    # Training: completed in the last 30 days, drafts, past appointments with no record
+    sessions_completed_30d: int = 0
+    draft_sessions: int = 0
+    sessions_to_record: int = 0
 
 
 # ------------------------------------------------------------ scheduling
@@ -475,6 +480,10 @@ class AppointmentOut(BaseModel):
     # Staff only: why an upcoming booking no longer fits (outside_hours,
     # blocked, overlap), e.g. after the trainer changed their hours.
     conflict: str | None = None
+    # The training record for this appointment, if one was made, and the
+    # client's attendance as recorded there (e.g. no_show).
+    training_session_id: str | None = None
+    attendance: str | None = None
     history: list[AppointmentEventOut] = []
 
 
@@ -503,3 +512,161 @@ class TrainerAvailabilityRow(BaseModel):
     sessions_next_7d: int
     open_requests: int
     conflicts: int
+
+
+# ------------------------------------------------------ training sessions
+
+ExerciseCategory = Literal["chest", "back", "shoulders", "arms", "legs", "core", "cardio",
+                           "full_body"]
+ExerciseMeasure = Literal["weight_reps", "reps", "duration", "duration_distance"]
+SessionType = Literal["personal_training", "assessment", "online", "group", "other"]
+
+
+class ExerciseIn(Strict):
+    name: str = Field(min_length=2, max_length=120)
+    category: ExerciseCategory
+    measure: ExerciseMeasure = "weight_reps"
+    muscle_group: str = Field(default="", max_length=80)
+    equipment: str = Field(default="", max_length=80)
+    description: str = Field(default="", max_length=1000)
+    instructions: str = Field(default="", max_length=2000)
+
+    _clean = field_validator("name")(classmethod(lambda cls, v: _clean_name(v)))
+
+
+class ExerciseOut(BaseModel):
+    id: str
+    name: str
+    category: str
+    measure: str
+    muscle_group: str
+    equipment: str
+    description: str
+    instructions: str
+    custom: bool
+
+
+class SetIn(Strict):
+    reps: int | None = Field(default=None, ge=0, le=1000)
+    weight_kg: float | None = Field(default=None, ge=0, le=1000)
+    duration_seconds: int | None = Field(default=None, ge=0, le=86400)
+    distance_m: float | None = Field(default=None, ge=0, le=1_000_000)
+
+
+class SessionExerciseIn(Strict):
+    exercise_id: str
+    rest_seconds: int | None = Field(default=None, ge=0, le=3600)
+    notes: str = Field(default="", max_length=1000)
+    sets: list[SetIn] = Field(min_length=1, max_length=30)
+
+
+class SessionCreate(Strict):
+    appointment_id: str | None = None
+    client_member_id: str | None = None
+    starts_at: datetime | None = None
+    duration_minutes: int | None = None
+    session_type: SessionType = "personal_training"
+
+    def model_post_init(self, _context) -> None:
+        if (self.appointment_id is None) == (self.client_member_id is None):
+            raise ValueError("give either an appointment or a client")
+
+
+class SessionUpdate(Strict):
+    starts_at: datetime | None = None
+    duration_minutes: int | None = None
+    session_type: SessionType | None = None
+    notes: str | None = Field(default=None, max_length=4000)
+    trainer_feedback: str | None = Field(default=None, max_length=4000)
+    private_notes: str | None = Field(default=None, max_length=4000)
+    # Full list in order: replaces the session's exercises (add, edit,
+    # remove and reorder in one atomic save).
+    exercises: list[SessionExerciseIn] | None = Field(default=None, max_length=40)
+
+
+class CompleteBody(Strict):
+    attendance: Literal["attended", "late"] = "attended"
+
+
+class TrainingSettingUpdate(Strict):
+    admins_see_private_notes: bool
+
+
+class SetOut(BaseModel):
+    set_number: int
+    reps: int | None
+    weight_kg: float | None
+    duration_seconds: int | None
+    distance_m: float | None
+
+
+class SessionExerciseOut(BaseModel):
+    exercise_id: str
+    exercise_name: str
+    measure: str
+    position: int
+    rest_seconds: int | None
+    notes: str
+    sets: list[SetOut]
+
+
+class SessionOut(BaseModel):
+    id: str
+    workspace_id: str
+    workspace_name: str
+    timezone: str
+    trainer_member_id: str
+    trainer_name: str
+    client_member_id: str
+    client_name: str
+    appointment_id: str | None
+    starts_at: datetime
+    ends_at: datetime
+    local_start: datetime
+    local_end: datetime
+    duration_minutes: int
+    session_type: str
+    status: str
+    attendance: str
+    notes: str
+    trainer_feedback: str
+    # None when the viewer may not read private notes.
+    private_notes: str | None
+    shared_with_client: bool
+    can_edit: bool
+    exercise_count: int
+    set_count: int
+    total_volume_kg: float
+    exercises: list[SessionExerciseOut] = []
+    completed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ConsistencyOut(BaseModel):
+    total_completed: int
+    this_month: int
+    weekly_counts: list[int]
+    week_streak: int
+    last_session_at: datetime | None
+
+
+class MyTrainingOut(BaseModel):
+    consistency: ConsistencyOut
+    sessions: list[SessionOut]
+
+
+class TrainingSummaryOut(BaseModel):
+    total: int
+    completed: int
+    drafts: int
+    missed: int
+    cancelled: int
+    attended: int
+    late: int
+    no_show: int
+    attendance_rate: float | None
+    by_trainer: list[dict]
+    by_client: list[dict]
+    recent: list[SessionOut]
+    to_record: list[dict] = []

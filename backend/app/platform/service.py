@@ -748,10 +748,20 @@ def dashboard(db: Session, ctx: WorkspaceContext) -> dict:
 
     def booking_counts(trainer_id: str | None) -> dict:
         from .scheduling import conflict_of
+        from ..models import TrainingSession
+        from .training import appointments_to_record
+        records = list(db.scalars(select(TrainingSession).where(
+            TrainingSession.workspace_id == workspace.id,
+            *([TrainingSession.trainer_member_id == trainer_id] if trainer_id else []))))
+        month_ago = now - timedelta(days=30)
         mine = [b for b in bookings if trainer_id is None or b.trainer_member_id == trainer_id]
         week = now + timedelta(days=7)
         cache: dict = {}
         return {
+            "sessions_completed_30d": sum(1 for r in records if r.status == "completed"
+                                          and as_utc(r.starts_at) >= month_ago),
+            "draft_sessions": sum(1 for r in records if r.status in ("scheduled", "in_progress")),
+            "sessions_to_record": len(appointments_to_record(db, ctx)) if trainer_id else 0,
             "conflicts": sum(1 for b in mine if conflict_of(db, b, cache)),
             "upcoming_sessions_7d": sum(1 for b in mine if b.status == "confirmed"
                                         and as_utc(b.starts_at) < week),

@@ -12,6 +12,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -88,6 +89,8 @@ class Workspace(Base):
     status: Mapped[str] = mapped_column(String(16), default="active")
     # Gym setting: clients may book any trainer, not only their assigned one.
     allow_any_trainer_booking: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Gym setting: owners and managers may read trainers' private session notes.
+    admins_see_private_notes: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -353,3 +356,150 @@ class Notification(Base):
     body: Mapped[str] = mapped_column(Text, default="")
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ------------------------------------------------------- training sessions
+
+EXERCISE_CATEGORIES = ("chest", "back", "shoulders", "arms", "legs", "core", "cardio",
+                       "full_body")
+# How an exercise is measured, which decides the set fields the app shows.
+EXERCISE_MEASURES = ("weight_reps", "reps", "duration", "duration_distance")
+SESSION_TYPES = ("personal_training", "assessment", "online", "group", "other")
+SESSION_STATUSES = ("scheduled", "in_progress", "completed", "cancelled", "missed")
+ATTENDANCE = ("unknown", "attended", "late", "no_show", "cancelled")
+
+
+class Exercise(Base):
+    """Exercise library. workspace_id NULL = the built-in library shared by
+    everyone; otherwise a custom exercise owned by that workspace."""
+
+    __tablename__ = "exercises"
+    __table_args__ = (
+        CheckConstraint(_in("category", EXERCISE_CATEGORIES), name="ck_exercises_category"),
+        CheckConstraint(_in("measure", EXERCISE_MEASURES), name="ck_exercises_measure"),
+        UniqueConstraint("workspace_id", "name_key", name="uq_exercise_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspaces.id"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    name_key: Mapped[str] = mapped_column(String(120))  # lower-case, for uniqueness/search
+    category: Mapped[str] = mapped_column(String(16))
+    muscle_group: Mapped[str] = mapped_column(String(80), default="")
+    equipment: Mapped[str] = mapped_column(String(80), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    measure: Mapped[str] = mapped_column(String(20), default="weight_reps")
+    created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class TrainingSession(Base):
+    """What actually happened in a training session, recorded by the trainer.
+    Separate from the appointment (the booking) and from attendance."""
+
+    __tablename__ = "training_sessions"
+    __table_args__ = (
+        CheckConstraint(_in("status", SESSION_STATUSES), name="ck_sessions_status"),
+        CheckConstraint(_in("attendance", ATTENDANCE), name="ck_sessions_attendance"),
+        CheckConstraint(_in("session_type", SESSION_TYPES), name="ck_sessions_type"),
+        CheckConstraint("starts_at < ends_at", name="ck_sessions_range"),
+        # Status and attendance must agree.
+        CheckConstraint(
+            "(status = 'completed' AND attendance IN ('attended', 'late')) OR "
+            "(status = 'missed' AND attendance = 'no_show') OR "
+            "(status = 'cancelled' AND attendance IN ('cancelled', 'unknown')) OR "
+            "(status IN ('scheduled', 'in_progress') AND attendance = 'unknown')",
+            name="ck_sessions_status_attendance"),
+        # One training record per appointment.
+        UniqueConstraint("appointment_id", name="uq_sessions_appointment"),
+        Index("ix_sessions_client_start", "client_member_id", "starts_at"),
+        Index("ix_sessions_trainer_start", "trainer_member_id", "starts_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    trainer_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"))
+    client_member_id: Mapped[str] = mapped_column(ForeignKey("workspace_members.id"))
+    appointment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("appointments.id"), nullable=True)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    session_type: Mapped[str] = mapped_column(String(24), default="personal_training")
+    status: Mapped[str] = mapped_column(String(16), default="in_progress")
+    attendance: Mapped[str] = mapped_column(String(16), default="unknown")
+    # Shared with the client once the session is completed or shared.
+    notes: Mapped[str] = mapped_column(Text, default="")
+    trainer_feedback: Mapped[str] = mapped_column(Text, default="")
+    # Only the trainer (and gym admins if the gym allows it) can read these.
+    private_notes: Mapped[str] = mapped_column(Text, default="")
+    shared_with_client: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    workspace: Mapped[Workspace] = relationship()
+    trainer: Mapped[WorkspaceMember] = relationship(foreign_keys=[trainer_member_id])
+    client: Mapped[WorkspaceMember] = relationship(foreign_keys=[client_member_id])
+    exercises: Mapped[list["SessionExercise"]] = relationship(
+        back_populates="session", order_by="SessionExercise.position",
+        cascade="all, delete-orphan")
+
+
+class SessionExercise(Base):
+    __tablename__ = "session_exercises"
+    __table_args__ = (
+        CheckConstraint("position >= 0", name="ck_session_exercises_position"),
+        CheckConstraint("rest_seconds IS NULL OR rest_seconds BETWEEN 0 AND 3600",
+                        name="ck_session_exercises_rest"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("training_sessions.id"), index=True)
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), index=True)
+    # Name and measure as recorded, so later library edits never rewrite history.
+    exercise_name: Mapped[str] = mapped_column(String(120))
+    measure: Mapped[str] = mapped_column(String(20))
+    position: Mapped[int] = mapped_column(Integer)
+    rest_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+    session: Mapped[TrainingSession] = relationship(back_populates="exercises")
+    sets: Mapped[list["ExerciseSet"]] = relationship(
+        back_populates="session_exercise", order_by="ExerciseSet.set_number",
+        cascade="all, delete-orphan")
+
+
+class ExerciseSet(Base):
+    """One performed set: the unit later progression analysis compares."""
+
+    __tablename__ = "exercise_sets"
+    __table_args__ = (
+        CheckConstraint("set_number >= 1", name="ck_sets_number"),
+        CheckConstraint("reps IS NULL OR reps BETWEEN 0 AND 1000", name="ck_sets_reps"),
+        CheckConstraint("weight_kg IS NULL OR weight_kg BETWEEN 0 AND 1000", name="ck_sets_weight"),
+        CheckConstraint("duration_seconds IS NULL OR duration_seconds BETWEEN 0 AND 86400",
+                        name="ck_sets_duration"),
+        CheckConstraint("distance_m IS NULL OR distance_m BETWEEN 0 AND 1000000",
+                        name="ck_sets_distance"),
+        CheckConstraint("reps IS NOT NULL OR duration_seconds IS NOT NULL OR distance_m IS NOT NULL",
+                        name="ck_sets_has_result"),
+        UniqueConstraint("session_exercise_id", "set_number", name="uq_set_number"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_exercise_id: Mapped[str] = mapped_column(
+        ForeignKey("session_exercises.id"), index=True)
+    set_number: Mapped[int] = mapped_column(Integer)
+    reps: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    distance_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    session_exercise: Mapped[SessionExercise] = relationship(back_populates="sets")

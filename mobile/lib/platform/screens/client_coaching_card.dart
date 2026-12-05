@@ -8,7 +8,9 @@ import '../platform_controller.dart';
 import '../platform_models.dart';
 import '../scheduling_models.dart';
 import 'client_booking_screens.dart';
+import '../training_models.dart';
 import 'my_coaching_screen.dart';
+import 'training_screens.dart';
 import 'onboarding_screens.dart';
 import 'platform_ui.dart';
 
@@ -16,7 +18,8 @@ class _CoachingSummary {
   final List<CoachingInfo> trainers;
   final List<ConnectionRequestInfo> pending;
   final AppointmentInfo? nextSession;
-  const _CoachingSummary(this.trainers, this.pending, this.nextSession);
+  final ConsistencyInfo? training;
+  const _CoachingSummary(this.trainers, this.pending, this.nextSession, this.training);
 }
 
 /// Coaching section on the client's Home screen: their trainer, pending
@@ -41,12 +44,14 @@ class _ClientCoachingCardState extends ConsumerState<ClientCoachingCard> {
       api.myConnectionRequests(),
       // Sessions are a bonus here: never hide the trainer if they fail to load.
       api.myAppointments().catchError((Object _) => <AppointmentInfo>[]),
+      api.myTraining().then<Object>((t) => t.$1).catchError((Object _) => const ConsistencyInfo(0, 0, [], 0)),
     ]);
     final upcoming = results[2] as List<AppointmentInfo>;
     return _CoachingSummary(
       results[0] as List<CoachingInfo>,
       (results[1] as List<ConnectionRequestInfo>).where((r) => r.status == 'pending').toList(),
       upcoming.isEmpty ? null : upcoming.first,
+      results[3] as ConsistencyInfo,
     );
   }
 
@@ -127,6 +132,21 @@ class _ClientCoachingCardState extends ConsumerState<ClientCoachingCard> {
                               : const MyAppointmentsScreen()),
                           child: Text(data.nextSession == null ? 'Book' : 'View'),
                         ),
+                      ],
+                    ),
+                  ],
+                  if (data.training != null && data.training!.totalCompleted > 0) ...[
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        const Icon(Icons.fitness_center, color: FitCoachColors.teal, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text('My training: ${data.training!.thisMonth} session'
+                              '${data.training!.thisMonth == 1 ? '' : 's'} this month'
+                              '${data.training!.weekStreak > 1 ? ' · ${data.training!.weekStreak}-week streak' : ''}'),
+                        ),
+                        TextButton(onPressed: () => _open(const MyTrainingScreen()), child: const Text('View')),
                       ],
                     ),
                   ],

@@ -144,7 +144,8 @@ def _workspace_out(ctx: WorkspaceContext) -> WorkspaceOut:
     w = ctx.workspace
     return WorkspaceOut(id=w.id, type=w.type, name=w.name, timezone=w.timezone,
                         status=w.status, my_roles=sorted(ctx.roles),
-                        allow_any_trainer_booking=w.allow_any_trainer_booking)
+                        allow_any_trainer_booking=w.allow_any_trainer_booking,
+                        admins_see_private_notes=w.admins_see_private_notes)
 
 
 @router.get("/workspaces/{workspace_id}", response_model=WorkspaceOut)
@@ -379,3 +380,7 @@ def post_read_all(user: User = Depends(current_user), db: Session = Depends(get_
 from .scheduling_routes import router as _scheduling_router  # noqa: E402
 
 router.include_router(_scheduling_router)
+
+from .training_routes import router as _training_router  # noqa: E402
+
+router.include_router(_training_router)

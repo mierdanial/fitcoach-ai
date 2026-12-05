@@ -379,6 +379,9 @@ class DashboardInfo {
   final int upcomingSessions7d;
   final int pendingBookings;
   final int conflicts;
+  final int sessionsCompleted30d;
+  final int draftSessions;
+  final int sessionsToRecord;
 
   const DashboardInfo({
     required this.isBusiness,
@@ -398,6 +401,9 @@ class DashboardInfo {
     this.upcomingSessions7d = 0,
     this.pendingBookings = 0,
     this.conflicts = 0,
+    this.sessionsCompleted30d = 0,
+    this.draftSessions = 0,
+    this.sessionsToRecord = 0,
   });
 
   factory DashboardInfo.fromJson(Map<String, dynamic> json) {
@@ -430,6 +436,9 @@ class DashboardInfo {
       upcomingSessions7d: n('upcoming_sessions_7d'),
       pendingBookings: n('pending_bookings'),
       conflicts: n('conflicts'),
+      sessionsCompleted30d: n('sessions_completed_30d'),
+      draftSessions: n('draft_sessions'),
+      sessionsToRecord: n('sessions_to_record'),
     );
   }
 }
