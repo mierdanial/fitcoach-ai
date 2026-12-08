@@ -574,8 +574,8 @@ class SubscriptionHistoryEntry {
         'resumed' => 'Cancellation withdrawn',
         'past_due' => 'Payment overdue',
         'suspended_for_non_payment' => 'Suspended for non-payment',
-        'suspended_by_admin' => 'Suspended by FitCoach',
-        'reinstated_by_admin' => 'Reinstated by FitCoach',
+        'suspended_by_admin' => 'Suspended by CoachRing',
+        'reinstated_by_admin' => 'Reinstated by CoachRing',
         'trial_ended' => 'Trial ended',
         'expired_after_suspension' => 'Expired after suspension',
         'expired_after_cancellation' => 'Expired after cancellation',
@@ -603,6 +603,9 @@ class AdminOverview {
   final int refundedCents;
   final int cancellations;
   final double? cancellationRate;
+  final int totalUsers;
+  final int newRegistrations30d;
+  final List<AdminActivity> recentActivity;
 
   const AdminOverview({
     required this.totalWorkspaces,
@@ -621,6 +624,9 @@ class AdminOverview {
     required this.refundedCents,
     required this.cancellations,
     required this.cancellationRate,
+    this.totalUsers = 0,
+    this.newRegistrations30d = 0,
+    this.recentActivity = const [],
   });
 
   factory AdminOverview.fromJson(Map<String, dynamic> json) {
@@ -643,8 +649,23 @@ class AdminOverview {
       refundedCents: _int(payments['refunded_cents']),
       cancellations: _int(json['cancellations_30d']),
       cancellationRate: rate is num ? rate.toDouble() : null,
+      totalUsers: _int(json['total_users']),
+      newRegistrations30d: _int(json['new_registrations_30d']),
+      recentActivity: [
+        for (final a in _listOf(json['recent_activity']))
+          if (DateTime.tryParse(_str(a['at'])) case final at?)
+            AdminActivity(_str(a['kind']), _str(a['text']), at.toLocal()),
+      ],
     );
   }
+}
+
+/// A sign-up, new workspace or subscription change on the platform.
+class AdminActivity {
+  final String kind;
+  final String text;
+  final DateTime at;
+  const AdminActivity(this.kind, this.text, this.at);
 }
 
 class AdminPlanCatalog {

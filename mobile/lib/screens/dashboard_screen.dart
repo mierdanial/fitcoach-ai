@@ -13,6 +13,7 @@ import '../widgets/fc_card.dart';
 import '../widgets/fc_ui.dart';
 import '../widgets/progress_help_sheet.dart';
 import '../widgets/progress_strength_card.dart';
+import '../ui/app_date.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -37,15 +38,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       TrainingPeriod.month => 'This month',
       TrainingPeriod.year => 'This year',
     };
-    final dates = MaterialLocalizations.of(context);
     final lastDay =
         DateTime(summary.end.year, summary.end.month, summary.end.day - 1);
-    final range = '${dates.formatShortMonthDay(summary.start)}'
-        '${summary.start.year != lastDay.year ? ' ${summary.start.year}' : ''}'
-        ' – ${dates.formatShortMonthDay(lastDay)} ${lastDay.year}';
+    final range = AppDate.range(summary.start, lastDay);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
       children: [
         Text('Your progress',
             style: Theme.of(context).textTheme.headlineMedium),
@@ -77,11 +75,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
           selected: {period},
           onSelectionChanged: (value) => setState(() => period = value.first),
-          style: SegmentedButton.styleFrom(
-            selectedBackgroundColor: FitCoachColors.primary,
-            selectedForegroundColor: FitCoachColors.onPrimary,
-            backgroundColor: FitCoachColors.surface,
-          ),
         ),
         const SizedBox(height: 18),
         FcCard(

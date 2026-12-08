@@ -8,6 +8,7 @@ import '../state/fitcoach_controller.dart';
 import '../state/navigation_controller.dart';
 import '../widgets/activity_bars.dart';
 import '../widgets/fc_card.dart';
+import '../ui/tutorial.dart';
 import '../widgets/fc_ui.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -27,7 +28,7 @@ class HomeScreen extends ConsumerWidget {
     final workout = days.isEmpty ? null : days.first;
     void go(int index) => ref.read(navigationProvider.notifier).goTo(index);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
       children: [
         Row(
           children: [
@@ -48,6 +49,22 @@ class HomeScreen extends ConsumerWidget {
                         : 'A little progress, every day.',
                     style: const TextStyle(color: FitCoachColors.textSecondary),
                   ),
+                  if (stats.streak > 1) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: FitCoachColors.warningTint,
+                        borderRadius: BorderRadius.circular(FcRadius.pill),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.local_fire_department_rounded, size: 14, color: FitCoachColors.warningText),
+                        const SizedBox(width: 4),
+                        Text('${stats.streak} day streak',
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: FitCoachColors.warningText)),
+                      ]),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -116,39 +133,71 @@ class HomeScreen extends ConsumerWidget {
           'Your training plan',
           onAction: state.hasProfile ? () => go(2) : null,
         ),
-        FcCard(
-            child: Row(children: [
-          const SizedBox(width: 86, child: FcDumbbell(height: 86)),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(
-                    workout?.focus ??
-                        (state.hasProfile
-                            ? 'Made for your goals'
-                            : 'Start with you'),
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 5),
-                Text(
-                    workout != null
-                        ? '${workout.exercises.length} exercises · ${state.profile?.level ?? 'Personalised'}'
-                        : 'Your experience. Your goals. Your plan.',
-                    style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 12),
-                FcPrimaryButton(
-                    label: !state.hasProfile
-                        ? 'Set up profile'
-                        : !state.hasPlan
-                            ? 'Create plan'
-                            : 'View workout',
-                    icon: state.hasPlan
-                        ? Icons.play_arrow_rounded
-                        : Icons.arrow_forward_rounded,
-                    onPressed: () => go(state.hasProfile ? 2 : 1)),
-              ])),
-        ])),
+        TutorialAnchor(
+          id: 'plan-card',
+          child: FcCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                      workout?.focus ?? (state.hasProfile ? 'Made for your goals' : 'Start with you'),
+                      style: Theme.of(context).textTheme.titleMedium),
+                ),
+                if (workout != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: FitCoachColors.infoTint,
+                      borderRadius: BorderRadius.circular(FcRadius.sm),
+                    ),
+                    child: Text('AI plan',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: FitCoachColors.infoText)),
+                  ),
+                ],
+              ]),
+              const SizedBox(height: 3),
+              Text(
+                  workout != null
+                      ? '${workout.day} · ${workout.exercises.length} exercises · ${state.profile?.level ?? 'Personalised'}'
+                      : 'Your experience. Your goals. Your plan.',
+                  style: Theme.of(context).textTheme.bodySmall),
+              if (workout != null && workout.exercises.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final (i, e) in workout.exercises.take(3).indexed) ...[
+                  if (i > 0) const Divider(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(e.exercise,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyLarge),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('${e.sets} × ${e.reps}', style: Theme.of(context).textTheme.bodyMedium),
+                    ]),
+                  ),
+                ],
+                if (workout.exercises.length > 3)
+                  Text('+${workout.exercises.length - 3} more', style: Theme.of(context).textTheme.bodySmall),
+              ],
+              const SizedBox(height: 12),
+              FcPrimaryButton(
+                  label: !state.hasProfile
+                      ? 'Set up profile'
+                      : !state.hasPlan
+                          ? 'Create plan'
+                          : 'View workout',
+                  icon: state.hasPlan ? Icons.play_arrow_rounded : Icons.arrow_forward_rounded,
+                  onPressed: () => go(state.hasProfile ? 2 : 1)),
+            ],
+          ),
+        ),
+        ),
         const SizedBox(height: 22),
         FcHeading('Quick stats', onAction: () => go(4)),
         LayoutBuilder(
@@ -212,7 +261,7 @@ class HomeScreen extends ConsumerWidget {
                       'Your AI Coach',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: FitCoachColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -262,7 +311,7 @@ class _Metric extends StatelessWidget {
               child: Text(
                 value,
                 style:
-                    const TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
               ),
             ),
             const SizedBox(height: 4),

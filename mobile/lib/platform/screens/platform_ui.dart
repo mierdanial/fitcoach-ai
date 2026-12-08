@@ -2,64 +2,85 @@ import 'package:flutter/material.dart';
 
 import '../../auth/auth_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../ui/adaptive_shell.dart';
+import '../../ui/components.dart';
 import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 import '../platform_api.dart';
 import 'billing_screens.dart' show showPlanIssueDialog;
 
-/// Page scaffold shared by the platform screens: brand background, centred
-/// content and a readable maximum width on tablets and desktop.
+/// Page frame shared by the platform screens.
+///
+/// Inside an [AdaptiveShell] the shell already shows the title and the
+/// navigation, so the page renders only its content (and its actions, right
+/// aligned above it). Pushed on its own it gets an app bar and back button.
 class PlatformPage extends StatelessWidget {
   final String title;
   final List<Widget> children;
   final List<Widget>? actions;
-  final Widget? drawer;
   final bool showBack;
+  final double maxWidth;
 
   const PlatformPage({
     super.key,
     required this.title,
     required this.children,
     this.actions,
-    this.drawer,
     this.showBack = false,
+    this.maxWidth = 760,
   });
 
-  @override
-  Widget build(BuildContext context) => FcBackground(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          drawer: drawer,
-          appBar: AppBar(
-            automaticallyImplyLeading: showBack || drawer != null,
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const FcBrandMark(size: 28),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
-            actions: actions,
-          ),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                  children: children,
+  Widget _list(BuildContext context, {required bool embedded}) {
+    final pad = FcSpace.page(MediaQuery.sizeOf(context).width);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth + pad * 2),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(pad, embedded ? FcSpace.xl : FcSpace.lg, pad, FcSpace.xxl),
+          children: [
+            if (embedded && actions != null && actions!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: FcSpace.lg),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: FcSpace.sm,
+                  runSpacing: FcSpace.sm,
+                  children: actions!,
                 ),
               ),
-            ),
-          ),
+            ...children,
+          ],
         ),
-      );
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppShellScope.embedded(context)) return _list(context, embedded: true);
+    final root = !showBack && !(ModalRoute.of(context)?.canPop ?? false);
+    return Scaffold(
+      backgroundColor: FitCoachColors.background,
+      appBar: AppBar(
+        automaticallyImplyLeading: showBack || !root,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (root) ...[const FcBrandMark(size: 26), const SizedBox(width: 10)],
+            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+        actions: actions,
+      ),
+      body: SafeArea(child: _list(context, embedded: false)),
+    );
+  }
 }
 
-/// Centred message with an icon and optional action, for empty and error states.
+/// Message card for empty and error states. Empty states are centred with a
+/// round icon and a primary action; [error] states sit in a red-bordered card
+/// with the action as an outlined "Try again" button.
 class PlatformMessage extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -68,6 +89,7 @@ class PlatformMessage extends StatelessWidget {
   final VoidCallback? onAction;
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
+  final bool error;
 
   const PlatformMessage({
     super.key,
@@ -78,15 +100,62 @@ class PlatformMessage extends StatelessWidget {
     this.onAction,
     this.secondaryLabel,
     this.onSecondary,
+    this.error = false,
   });
 
+  Widget _error(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return FcCard(
+      borderColor: FitCoachColors.danger.withValues(alpha: 0.6),
+      padding: const EdgeInsets.all(FcSpace.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 20, color: FitCoachColors.danger),
+              const SizedBox(width: FcSpace.md),
+              Expanded(child: Text(title, style: theme.titleMedium)),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 30, top: FcSpace.xs),
+            child: Text(body, style: theme.bodyMedium),
+          ),
+          if (onAction != null || onSecondary != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 30, top: FcSpace.lg),
+              child: Wrap(
+                spacing: FcSpace.sm,
+                runSpacing: FcSpace.sm,
+                children: [
+                  if (onAction != null)
+                    OutlinedButton(onPressed: onAction, child: Text(actionLabel ?? 'Try again')),
+                  if (onSecondary != null)
+                    TextButton(onPressed: onSecondary, child: Text(secondaryLabel ?? 'Cancel')),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => FcCard(
-        padding: const EdgeInsets.all(22),
+  Widget build(BuildContext context) => error
+      ? _error(context)
+      : FcCard(
+        padding: const EdgeInsets.symmetric(horizontal: FcSpace.xl, vertical: FcSpace.xxl),
         child: Column(
           children: [
-            FcIconTile(icon),
-            const SizedBox(height: 14),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(color: FitCoachColors.surfaceMuted, shape: BoxShape.circle),
+              child: Icon(icon, size: 24, color: FitCoachColors.textSecondary),
+            ),
+            const SizedBox(height: FcSpace.lg),
             Text(title,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium),
@@ -114,16 +183,7 @@ class StatusPill extends StatelessWidget {
   const StatusPill(this.label, {super.key, this.color = FitCoachColors.accent});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: color.withValues(alpha: 0.4)),
-        ),
-        child: Text(label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color)),
-      );
+  Widget build(BuildContext context) => StatusBadge(label, color: color);
 }
 
 void showMessage(BuildContext context, Object message) {
@@ -137,7 +197,7 @@ Future<void> confirmSignOut(BuildContext context) async {
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Sign out?'),
-      content: const Text('Are you sure you want to sign out of FitCoach AI?'),
+      content: const Text('Are you sure you want to sign out of CoachRing?'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign out')),

@@ -10,6 +10,7 @@ import 'package:fitcoach_ai/models/workout_entry.dart';
 import 'package:fitcoach_ai/models/rag_source.dart';
 import 'package:fitcoach_ai/state/fitcoach_controller.dart';
 import 'package:fitcoach_ai/widgets/fc_ui.dart';
+import 'package:fitcoach_ai/ui/tutorial.dart';
 
 Future<void> initialiseTestFirebase() async {
   setupFirebaseCoreMocks();
@@ -230,6 +231,7 @@ Future<ProviderContainer> pumpScreen(
       fitCoachProvider.overrideWith(
         () => TestCoachController(state ?? populatedState()),
       ),
+      tutorialStoreProvider.overrideWithValue(MemoryTutorialStore(seenAll: true)),
     ],
   );
   addTearDown(container.dispose);
@@ -239,7 +241,7 @@ Future<ProviderContainer> pumpScreen(
       container: container,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: FitCoachTheme.dark,
+        theme: FitCoachTheme.light,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),

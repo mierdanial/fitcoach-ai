@@ -7,6 +7,7 @@ import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../scheduling_models.dart';
 import 'platform_ui.dart';
+import '../../ui/components.dart';
 
 /// Weekly hours, session settings and blocked dates for one trainer.
 /// Opened by the trainer, or by a gym owner/manager for any trainer.
@@ -215,7 +216,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
     if (info == null) {
       return PlatformPage(title: title, showBack: true, children: [
         if (_error != null)
-          PlatformMessage(
+          PlatformMessage(error: true, 
             icon: Icons.cloud_off_outlined,
             title: 'Could not load availability',
             body: '$_error',
@@ -223,7 +224,7 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
             onAction: _load,
           )
         else
-          const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+          const PageSkeleton(rows: 3),
       ]);
     }
     final noHours = _weekly.values.every((list) => list.isEmpty);

@@ -4,13 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/startup/startup_ready.dart';
 import '../../screens/app_shell.dart';
 import '../../screens/startup_screen.dart';
+import '../../ui/adaptive_shell.dart';
+import '../../ui/tutorial.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
 import 'business_shell.dart';
+import 'client_booking_screens.dart';
 import 'client_coaching_card.dart';
+import 'my_coaching_screen.dart';
 import 'notifications_screen.dart';
 import 'onboarding_screens.dart';
 import 'platform_ui.dart';
+import 'progress_screens.dart';
+import 'role_tutorials.dart';
+import 'training_screens.dart';
 
 /// Sends a signed-in, verified user to the right place for their role:
 /// onboarding, workspace setup, a business dashboard or the client app.
@@ -68,7 +75,7 @@ class _RoleGateState extends State<RoleGate> {
       loading: () => const StartupScreen(status: 'Loading your account…'),
       error: (error, _) => StartupReady(
         child: PlatformPage(
-          title: 'FitCoach AI',
+          title: 'CoachRing',
           actions: [
             IconButton(
               tooltip: 'Sign out',
@@ -77,7 +84,7 @@ class _RoleGateState extends State<RoleGate> {
             ),
           ],
           children: [
-            PlatformMessage(
+            PlatformMessage(error: true, 
               icon: Icons.cloud_off_outlined,
               title: 'We couldn\'t load your account',
               body: '$error',
@@ -104,7 +111,7 @@ class _RoleGateState extends State<RoleGate> {
             HomeKind.onboarding => const RoleSelectionScreen(),
             HomeKind.createWorkspace =>
               CreateWorkspaceScreen(accountType: me.user.accountType!),
-            HomeKind.awaitingInvite => const InvitationsScreen(asHome: true),
+            HomeKind.awaitingInvite => AwaitingInviteHome(userId: me.user.id),
             HomeKind.gymAdmin ||
             HomeKind.soloTrainer ||
             HomeKind.gymTrainer =>
@@ -117,7 +124,8 @@ class _RoleGateState extends State<RoleGate> {
   }
 }
 
-/// Clients keep the existing app; the platform adds coaching entries to its menu.
+/// Clients keep the personal app; the platform adds the coaching pages
+/// (appointments, sessions, progress, trainers) to the same navigation.
 class ClientHome extends ConsumerWidget {
   final MeData me;
   final String? workspaceId;
@@ -125,12 +133,41 @@ class ClientHome extends ConsumerWidget {
   const ClientHome({super.key, required this.me, required this.workspaceId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AppShell(
-        drawerExtras: platformDrawerItems(context, ref, me, workspaceId),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tutorial = roleTutorial(TutorialRole.client, userId: me.user.id);
+    return TutorialLauncher(
+      spec: tutorial,
+      child: AppShell(
+        account: platformAccount(context, ref, me, workspaceId,
+            clientPagesInNavigation: true, tutorial: tutorial),
         appBarActions: const [NotificationBell()],
+        extraPages: [
+          ShellPage(
+            const ShellDestination(
+                label: 'Appointments', icon: Icons.event_available_outlined, selectedIcon: Icons.event_available, section: 'Coaching'),
+            (_) => const MyAppointmentsScreen(),
+          ),
+          ShellPage(
+            const ShellDestination(
+                label: 'Sessions', icon: Icons.assignment_outlined, selectedIcon: Icons.assignment, section: 'Coaching'),
+            (_) => const MyTrainingScreen(),
+          ),
+          ShellPage(
+            const ShellDestination(
+                label: 'Body & goals', icon: Icons.insights_outlined, selectedIcon: Icons.insights, section: 'Coaching'),
+            (_) => const MyProgressScreen(),
+          ),
+          ShellPage(
+            const ShellDestination(
+                label: 'My trainers', icon: Icons.sports_gymnastics, section: 'Coaching'),
+            (_) => const MyCoachingScreen(),
+          ),
+        ],
         homeHeader: ClientCoachingCard(
           key: ValueKey(me.pendingInvitations),
           pendingInvitations: me.pendingInvitations,
         ),
-      );
+      ),
+    );
+  }
 }

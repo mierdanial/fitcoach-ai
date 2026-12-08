@@ -1,6 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
+import '../../ui/components.dart';
+import '../../widgets/auth_frame.dart';
+import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 
 class VerifyEmailScreen extends StatefulWidget {
@@ -16,6 +20,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   bool _signingOut = false;
 
   String? _message;
+  Color _tone = FitCoachColors.info;
 
   Future<void> _checkVerification() async {
     setState(() {
@@ -46,14 +51,16 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         }
 
         setState(() {
+          _tone = FitCoachColors.success;
           _message = 'Email verified successfully.';
         });
 
         // userChanges() in AuthGate will
         // detect the refreshed Firebase user
-        // and automatically open FitCoach.
+        // and automatically open CoachRing.
       } else {
         setState(() {
+          _tone = FitCoachColors.warning;
           _message = 'Your email is not verified yet. '
               'Please open the verification link '
               'sent to your email.';
@@ -65,6 +72,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       }
 
       setState(() {
+        _tone = FitCoachColors.danger;
         _message = error.message ?? 'Unable to check verification.';
       });
     } finally {
@@ -96,6 +104,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       }
 
       setState(() {
+        _tone = FitCoachColors.info;
         _message = 'Verification email sent again. '
             'Please check your inbox and spam folder.';
       });
@@ -105,6 +114,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       }
 
       setState(() {
+        _tone = FitCoachColors.danger;
         _message = error.message ?? 'Unable to resend verification email.';
       });
     } finally {
@@ -135,91 +145,60 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+    final theme = Theme.of(context).textTheme;
+    final message = _message;
 
-    return FcBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(title: const Text('Verify Email')),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 500),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(Icons.mark_email_unread_outlined, size: 80),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Verify your email',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'We sent a verification link to:',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      user?.email ?? 'your email address',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Open the email, click the verification '
-                      'link, then return to FitCoach AI and '
-                      'press the button below.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 28),
-                    FilledButton.icon(
-                      onPressed: _checking ? null : _checkVerification,
-                      icon: _checking
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.verified_outlined),
-                      label: Text(
-                        _checking ? 'Checking...' : 'I\'ve Verified My Email',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: _resending ? null : _resendVerification,
-                      icon: const Icon(Icons.refresh),
-                      label: Text(
-                        _resending ? 'Sending...' : 'Resend Verification Email',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton.icon(
-                      onPressed: _signingOut ? null : _signOut,
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Sign Out'),
-                    ),
-                    if (_message != null) ...[
-                      const SizedBox(height: 20),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                        ),
-                        child: Text(_message!, textAlign: TextAlign.center),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+    return AuthFrame(
+      centered: true,
+      child: FcCard(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: FcIconTile(Icons.mail_outline, size: 44),
             ),
-          ),
+            const SizedBox(height: 14),
+            Text('Verify your email', style: theme.headlineMedium?.copyWith(fontSize: 22)),
+            const SizedBox(height: 6),
+            Text.rich(TextSpan(style: theme.bodyMedium, children: [
+              const TextSpan(text: 'We sent a verification link to '),
+              TextSpan(
+                  text: user?.email ?? 'your email address',
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: FitCoachColors.textPrimary)),
+              const TextSpan(text: '. Open the link, then come back and continue.'),
+            ])),
+            if (message != null) ...[
+              const SizedBox(height: 14),
+              NoticeBanner(
+                icon: _tone == FitCoachColors.success
+                    ? Icons.check_circle_outline
+                    : _tone == FitCoachColors.info
+                        ? Icons.info_outline
+                        : Icons.error_outline,
+                color: _tone,
+                title: message,
+              ),
+            ],
+            const SizedBox(height: 16),
+            FcPrimaryButton(
+              label: _checking ? 'Checking…' : "I've verified — continue",
+              loading: _checking,
+              onPressed: _checking ? null : _checkVerification,
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _resending ? null : _resendVerification,
+              child: Text(_resending ? 'Sending…' : 'Resend email'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _signingOut ? null : _signOut,
+              style: TextButton.styleFrom(foregroundColor: FitCoachColors.textSecondary),
+              child: const Text('Sign out'),
+            ),
+          ],
         ),
       ),
     );

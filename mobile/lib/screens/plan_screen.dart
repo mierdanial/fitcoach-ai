@@ -82,7 +82,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final nextExercise = logged.indexOf(false);
     return ListView(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
       children: [
         if (generationError != null) ...[
           FcCard(

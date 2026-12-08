@@ -52,12 +52,9 @@ class ActivityBars extends StatelessWidget {
                                       constraints.maxHeight * values[i] / peak,
                                     ),
                                     decoration: BoxDecoration(
-                                      gradient: values[i] == 0
-                                          ? null
-                                          : FitCoachColors.primaryGradient,
                                       color: values[i] == 0
                                           ? FitCoachColors.border
-                                          : null,
+                                          : FitCoachColors.secondary,
                                       borderRadius: BorderRadius.circular(5),
                                     ),
                                   ),

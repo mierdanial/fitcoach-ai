@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../auth/auth_service.dart';
 import '../../widgets/auth_frame.dart';
+import '../../core/theme/app_theme.dart';
+import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -18,6 +20,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _authService = AuthService();
 
   bool _loading = false;
+  String? _sentTo;
 
   @override
   void dispose() {
@@ -47,11 +50,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password reset email sent.')),
-      );
-
-      Navigator.pop(context);
+      setState(() => _sentTo = email);
     } on FirebaseAuthException catch (error) {
       if (!mounted) {
         return;
@@ -74,40 +73,63 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => AuthFrame(
-        title: 'Reset password',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Center(child: FcIconTile(Icons.lock_reset, size: 80)),
-            const SizedBox(height: 24),
-            Text(
-              'Let’s get you back in.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Enter your email and we’ll send you a password reset link.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 28),
-            TextField(
-              controller: _emailController,
-              enabled: !_loading,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email',
-                prefixIcon: Icon(Icons.email_outlined),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final sentTo = _sentTo;
+    return AuthFrame(
+      title: 'Reset password',
+      subtitle: 'Enter your email and we’ll send you a link to choose a new password.',
+      onBack: _loading ? null : () => Navigator.pop(context),
+      child: FcCard(
+        child: sentTo != null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FcIconTile(Icons.mark_email_read_outlined, color: FitCoachColors.success),
+                  const SizedBox(height: 12),
+                  Text('Check your inbox', style: theme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text.rich(TextSpan(style: theme.bodyMedium, children: [
+                    const TextSpan(text: 'We sent a reset link to '),
+                    TextSpan(
+                        text: sentTo,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, color: FitCoachColors.textPrimary)),
+                    const TextSpan(text: '. Check your spam folder if it does not arrive.'),
+                  ])),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FcPrimaryButton(
+                      label: 'Back to sign in',
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AuthField(
+                    label: 'Email address',
+                    child: TextField(
+                      controller: _emailController,
+                      enabled: !_loading,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      onSubmitted: (_) => _sendReset(),
+                      decoration: const InputDecoration(hintText: 'you@example.com'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FcPrimaryButton(
+                    label: _loading ? 'Sending link…' : 'Send reset link',
+                    loading: _loading,
+                    onPressed: _sendReset,
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 20),
-            FcPrimaryButton(
-              label: _loading ? 'Sending link…' : 'Send reset link',
-              loading: _loading,
-              onPressed: _sendReset,
-            ),
-          ],
-        ),
-      );
+      ),
+    );
+  }
 }

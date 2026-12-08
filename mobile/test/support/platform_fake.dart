@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:fitcoach_ai/ui/tutorial.dart';
 
 /// Test double for the platform backend. Routes return JSON shaped exactly
 /// like the FastAPI responses; each test sets the state it needs.
@@ -129,6 +130,7 @@ Future<ProviderContainer> pumpPlatform(
   Widget child, {
   List overrides = const [],
   Size size = const Size(390, 844),
+  TutorialStore? tutorials,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -136,12 +138,14 @@ Future<ProviderContainer> pumpPlatform(
   addTearDown(tester.view.resetDevicePixelRatio);
   final container = ProviderContainer(overrides: [
     platformApiProvider.overrideWithValue(server.api()),
+    // Tutorials count as seen unless a test asks for them.
+    tutorialStoreProvider.overrideWithValue(tutorials ?? MemoryTutorialStore(seenAll: true)),
     ...overrides,
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
-    child: MaterialApp(theme: FitCoachTheme.dark, home: child),
+    child: MaterialApp(theme: FitCoachTheme.light, home: child),
   ));
   await tester.pumpAndSettle();
   return container;
@@ -221,3 +225,15 @@ Map<String, dynamic> entitlementsJson({
       'access_until': accessUntil,
       'grace_ends_at': graceEndsAt,
     };
+
+/// Opens a page from the app navigation, through "More" on phones when the
+/// page is not in the bottom bar.
+Future<void> openNav(WidgetTester tester, String label) async {
+  final item = find.byKey(ValueKey('nav-$label'));
+  if (item.evaluate().isEmpty) {
+    await tester.tap(find.byKey(const ValueKey('nav-more')));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(item);
+  await tester.pumpAndSettle();
+}

@@ -10,6 +10,8 @@ import '../scheduling_models.dart';
 import 'appointment_widgets.dart';
 import 'availability_screen.dart';
 import 'platform_ui.dart';
+import '../../ui/app_date.dart';
+import '../../ui/components.dart';
 
 enum CalendarView { day, week, month, history }
 
@@ -124,7 +126,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final (first, last) = _range;
     return switch (_view) {
       CalendarView.day => longDate(_anchor),
-      CalendarView.week => '${shortDate(first)} – ${shortDate(last)}',
+      CalendarView.week => AppDate.range(first, last),
       CalendarView.month => '${monthNames[_anchor.month - 1]} ${_anchor.year}',
       CalendarView.history => 'Last 90 days',
     };
@@ -159,36 +161,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           await _future.then((_) {}, onError: (_) {});
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: EdgeInsets.fromLTRB(FcSpace.page(MediaQuery.sizeOf(context).width), FcSpace.xl,
+              FcSpace.page(MediaQuery.sizeOf(context).width), FcSpace.xxl),
           children: [
-            Row(
-              children: [
-                Expanded(child: Text('Schedule', style: Theme.of(context).textTheme.titleMedium)),
-                TextButton.icon(
-                  onPressed: _openAvailability,
-                  icon: const Icon(Icons.edit_calendar_outlined),
-                  label: Text(widget.isAdmin && _trainerFilter != null ? 'Availability' : 'My availability'),
-                ),
-              ],
-            ),
-            if (widget.isAdmin && _trainers.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String?>(
-                key: const Key('trainer-filter'),
-                initialValue: _trainerFilter,
-                decoration: const InputDecoration(labelText: 'Trainer'),
-                items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('All trainers')),
-                  for (final t in _trainers) DropdownMenuItem<String?>(value: t.memberId, child: Text(t.displayName)),
-                ],
-                onChanged: (value) => setState(() {
-                  _trainerFilter = value;
-                  _future = _load();
-                }),
-              ),
-            ],
-            const SizedBox(height: 12),
             SegmentedButton<CalendarView>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: CalendarView.day, label: Text('Day')),
                 ButtonSegment(value: CalendarView.week, label: Text('Week')),
@@ -224,14 +201,45 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 ),
               ],
             ),
+            Row(
+              children: [
+                if (widget.isAdmin && _trainers.isNotEmpty)
+                  Expanded(
+                    child: DropdownButtonFormField<String?>(
+                      key: const Key('trainer-filter'),
+                      initialValue: _trainerFilter,
+                      isExpanded: true,
+                      decoration: const InputDecoration(hintText: 'Trainer'),
+                      items: [
+                        const DropdownMenuItem<String?>(value: null, child: Text('All trainers')),
+                        for (final t in _trainers)
+                          DropdownMenuItem<String?>(value: t.memberId, child: Text(t.displayName)),
+                      ],
+                      onChanged: (value) => setState(() {
+                        _trainerFilter = value;
+                        _future = _load();
+                      }),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _openAvailability,
+                  icon: const Icon(Icons.edit_calendar_outlined, size: 16),
+                  label: Text(widget.isAdmin && _trainerFilter != null ? 'Availability' : 'My availability'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
             FutureBuilder<_ScheduleData>(
               future: _future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+                  return const PageSkeleton(rows: 3);
                 }
                 if (snapshot.hasError) {
-                  return PlatformMessage(
+                  return PlatformMessage(error: true, 
                     icon: Icons.cloud_off_outlined,
                     title: 'Could not load the schedule',
                     body: '${snapshot.error}',
@@ -247,13 +255,16 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       const SizedBox(height: 8),
                       FcHeading('Needs your answer (${data.attention.length})',
                           subtitle: 'Booking requests and changes clients asked for'),
-                      for (final a in data.attention)
-                        AppointmentTile(
-                          appointment: a,
-                          showDate: true,
-                          showTrainer: widget.isAdmin,
-                          onTap: () => _open(a),
-                        ),
+                      AppointmentGroup(tiles: [
+                        for (final a in data.attention)
+                          AppointmentTile(
+                            appointment: a,
+                            showDate: true,
+                            showTrainer: widget.isAdmin,
+                            grouped: true,
+                            onTap: () => _open(a),
+                          ),
+                      ]),
                       const SizedBox(height: 12),
                     ],
                     if (data.overview.isNotEmpty) ..._overview(data.overview),
@@ -279,8 +290,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       ];
     }
     return [
-      for (final a in past)
-        AppointmentTile(appointment: a, showDate: true, showTrainer: widget.isAdmin, onTap: () => _open(a)),
+      AppointmentGroup(tiles: [
+        for (final a in past)
+          AppointmentTile(
+              appointment: a, showDate: true, showTrainer: widget.isAdmin, grouped: true, onTap: () => _open(a)),
+      ]),
     ];
   }
 
@@ -345,7 +359,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           child: Text(header ? 'No sessions' : 'No sessions on this day.',
               style: const TextStyle(color: FitCoachColors.textMuted)),
         ),
-      for (final a in items) AppointmentTile(appointment: a, showTrainer: widget.isAdmin, onTap: () => _open(a)),
+      if (items.isNotEmpty)
+        AppointmentGroup(tiles: [
+          for (final a in items)
+            AppointmentTile(appointment: a, showTrainer: widget.isAdmin, grouped: true, onTap: () => _open(a)),
+        ]),
     ];
   }
 

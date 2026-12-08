@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../auth/auth_service.dart';
-import '../../core/theme/app_theme.dart';
 import '../../widgets/auth_frame.dart';
 import '../../widgets/fc_ui.dart';
 import '../../widgets/fc_card.dart';
@@ -155,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // No Navigator command is required.
       //
       // AuthGate listens to Firebase and
-      // automatically opens FitCoach when
+      // automatically opens CoachRing when
       // authentication succeeds.
     } on GoogleSignInException catch (error) {
       debugPrint(
@@ -206,57 +205,14 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final busy = _loading || _googleLoading;
+    final theme = Theme.of(context).textTheme;
     if (!_showSignIn) {
       return AuthFrame(
-        child: Column(
+        title: 'Train smarter. Progress better.',
+        subtitle: 'Your AI coach, your trainer and your progress in one place.',
+        footer: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 24),
-            const Center(child: FcBrandMark(size: 120)),
-            const SizedBox(height: 40),
-            Text.rich(
-              const TextSpan(
-                children: [
-                  TextSpan(text: 'FitCoach '),
-                  TextSpan(
-                    text: 'AI',
-                    style: TextStyle(color: FitCoachColors.accent),
-                  ),
-                ],
-              ),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 42,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.5,
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Train smarter. Progress better.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 17,
-                color: FitCoachColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 36),
-            const _WelcomeFeature(
-              Icons.psychology_outlined,
-              'Personalised workouts',
-              'Built for your goals and your life.',
-            ),
-            const _WelcomeFeature(
-              Icons.bar_chart_rounded,
-              'Smarter insights',
-              'See your progress. Find your next step.',
-            ),
-            const _WelcomeFeature(
-              Icons.favorite_border,
-              'Healthier, stronger you',
-              'One workout at a time.',
-            ),
-            const SizedBox(height: 28),
             FcPrimaryButton(
               label: 'Get started',
               onPressed: () => Navigator.push(
@@ -264,94 +220,80 @@ class _LoginScreenState extends State<LoginScreen> {
                 MaterialPageRoute(builder: (_) => const RegisterScreen()),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 4),
             TextButton(
               onPressed: () => setState(() => _showSignIn = true),
               child: const Text('Already have an account? Sign in'),
             ),
           ],
         ),
+        child: FcCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: const [
+              _WelcomeFeature(
+                Icons.psychology_outlined,
+                'Personalised workouts',
+                'Built for your goals and your life.',
+              ),
+              Divider(height: 1),
+              _WelcomeFeature(
+                Icons.bar_chart_rounded,
+                'Smarter insights',
+                'See your progress. Find your next step.',
+              ),
+              Divider(height: 1),
+              _WelcomeFeature(
+                Icons.groups_2_outlined,
+                'Coaching that connects',
+                'Book sessions and train with your trainer or gym.',
+              ),
+            ],
+          ),
+        ),
       );
     }
     return AuthFrame(
+      title: 'Welcome back',
+      subtitle: 'Sign in to your training, clients and workspace.',
+      onBack: busy ? null : () => setState(() => _showSignIn = false),
+      backTooltip: 'Back to welcome',
+      footer: AuthFooterLink(
+        prompt: 'New to CoachRing?',
+        action: 'Create account',
+        onPressed: busy
+            ? null
+            : () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                ),
+      ),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                tooltip: 'Back to welcome',
-                onPressed:
-                    busy ? null : () => setState(() => _showSignIn = false),
-                icon: const Icon(Icons.arrow_back),
-              ),
-            ),
-            const Center(child: FcBrandMark(size: 64)),
-            const SizedBox(height: 24),
-            Text(
-              'Welcome back.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Your next chapter starts here.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 28),
             FcCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextFormField(
-                    controller: _emailController,
-                    enabled: !busy,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.email_outlined),
+                  AuthField(
+                    label: 'Email address',
+                    child: TextFormField(
+                      controller: _emailController,
+                      enabled: !busy,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      decoration: const InputDecoration(hintText: 'you@example.com'),
+                      validator: (value) => value == null || value.trim().isEmpty
+                          ? 'Enter your email.'
+                          : null,
                     ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Enter your email.'
-                        : null,
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _passwordController,
-                    enabled: !busy,
-                    obscureText: _hidePassword,
-                    autofillHints: const [AutofillHints.password],
-                    onFieldSubmitted: (_) {
-                      if (!busy) _login();
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        tooltip:
-                            _hidePassword ? 'Show password' : 'Hide password',
-                        onPressed: busy
-                            ? null
-                            : () => setState(
-                                  () => _hidePassword = !_hidePassword,
-                                ),
-                        icon: Icon(
-                          _hidePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                      ),
-                    ),
-                    validator: (value) => value == null || value.isEmpty
-                        ? 'Enter your password.'
-                        : null,
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
+                  const SizedBox(height: 12),
+                  AuthField(
+                    label: 'Password',
+                    trailing: TextButton(
                       onPressed: busy
                           ? null
                           : () => Navigator.push(
@@ -362,8 +304,37 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                       child: const Text('Forgot password?'),
                     ),
+                    child: TextFormField(
+                      controller: _passwordController,
+                      enabled: !busy,
+                      obscureText: _hidePassword,
+                      autofillHints: const [AutofillHints.password],
+                      onFieldSubmitted: (_) {
+                        if (!busy) _login();
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Your password',
+                        suffixIcon: IconButton(
+                          tooltip: _hidePassword ? 'Show password' : 'Hide password',
+                          iconSize: 18,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                          onPressed: busy
+                              ? null
+                              : () => setState(() => _hidePassword = !_hidePassword),
+                          icon: Icon(
+                            _hidePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                        ),
+                      ),
+                      validator: (value) => value == null || value.isEmpty
+                          ? 'Enter your password.'
+                          : null,
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
                   FcPrimaryButton(
                     label: _loading ? 'Signing in…' : 'Sign in',
                     loading: _loading,
@@ -372,41 +343,28 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            const Row(
+            const SizedBox(height: 16),
+            Row(
               children: [
-                Expanded(child: Divider()),
+                const Expanded(child: Divider()),
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Text('or'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('or', style: theme.bodySmall),
                 ),
-                Expanded(child: Divider()),
+                const Expanded(child: Divider()),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: busy ? null : _googleLogin,
               icon: _googleLoading
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
+                      width: 18,
+                      height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.login),
-              label: Text(
-                _googleLoading ? 'Signing in…' : 'Continue with Google',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: busy
-                  ? null
-                  : () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const RegisterScreen()),
-                      ),
-              child: const Text('New here? Create an account'),
+                  : const Icon(Icons.login, size: 18),
+              label: Text(_googleLoading ? 'Signing in…' : 'Continue with Google'),
             ),
           ],
         ),
@@ -422,23 +380,17 @@ class _WelcomeFeature extends StatelessWidget {
   const _WelcomeFeature(this.icon, this.title, this.subtitle);
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            FcIconTile(icon),
-            const SizedBox(width: 16),
+            FcIconTile(icon, size: 36),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
+                  Text(title, style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 2),
                   Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),

@@ -22,7 +22,7 @@ class WorkoutScreen extends ConsumerWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             child: Row(
               children: [
                 const FcIconTile(Icons.fitness_center, size: 42),
@@ -175,6 +175,10 @@ class _StrengthFormState extends State<_StrengthForm> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        FcCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         Wrap(
           spacing: 6,
           children: quick
@@ -261,6 +265,9 @@ class _StrengthFormState extends State<_StrengthForm> {
           },
           child: const Text('Log Strength Session'),
         ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -295,6 +302,10 @@ class _CardioFormState extends State<_CardioForm> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        FcCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         TextField(
           controller: exercise,
           decoration: const InputDecoration(labelText: 'Cardio Activity'),
@@ -338,6 +349,9 @@ class _CardioFormState extends State<_CardioForm> {
           },
           child: const Text('Log Cardio Session'),
         ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -379,6 +393,10 @@ class _TimedFormState extends State<_TimedForm> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        FcCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         TextField(
           controller: activity,
           decoration: InputDecoration(
@@ -418,6 +436,9 @@ class _TimedFormState extends State<_TimedForm> {
                 );
           },
           child: Text('Log ${widget.category}'),
+        ),
+            ],
+          ),
         ),
       ],
     );
@@ -459,7 +480,7 @@ class _WorkoutHistory extends StatelessWidget {
         final workout = workouts[index];
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: FcCard(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
             child: ListTile(

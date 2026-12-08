@@ -34,9 +34,9 @@ class FitCoachApp extends StatelessWidget {
     BuildContext context,
   ) {
     return MaterialApp(
-      title: 'FitCoach AI',
+      title: 'CoachRing',
       debugShowCheckedModeBanner: false,
-      theme: FitCoachTheme.dark,
+      theme: FitCoachTheme.light,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: FitCoachTheme.systemUiOverlay,
         child: child!,

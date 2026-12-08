@@ -7,16 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../ui/adaptive_shell.dart';
 import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
 import '../progress_models.dart';
 import 'platform_ui.dart';
+import '../../ui/app_date.dart';
+import '../../ui/components.dart';
 
-const _monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-String _dayMonth(DateTime d) => '${d.day} ${_monthsShort[d.month - 1]}';
-String _dayMonthYear(DateTime d) => '${d.day} ${_monthsShort[d.month - 1]} ${d.year}';
+String _dayMonth(DateTime d) => AppDate.short(d);
+String _dayMonthYear(DateTime d) => AppDate.date(d);
 
 // ================================================================== chart
 
@@ -34,7 +36,7 @@ class ProgressLineChart extends StatelessWidget {
     required this.points,
     required this.unit,
     required this.emptyMessage,
-    this.color = FitCoachColors.primary,
+    this.color = FitCoachColors.secondary,
     this.highlighted = const {},
   });
 
@@ -47,7 +49,7 @@ class ProgressLineChart extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           border: Border.all(color: FitCoachColors.border),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(FcRadius.lg),
         ),
         child: Text(emptyMessage, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
       );
@@ -108,12 +110,12 @@ class ProgressLineChart extends StatelessWidget {
               touchTooltipData: LineTouchTooltipData(
                 fitInsideHorizontally: true,
                 fitInsideVertically: true,
-                getTooltipColor: (_) => FitCoachColors.surfaceHover,
+                getTooltipColor: (_) => FitCoachColors.sidebar,
                 getTooltipItems: (spots) => spots.map((spot) {
                   final p = sorted.firstWhere((p) => (x(p.$1) - spot.x).abs() < 0.01 && p.$2 == spot.y,
                       orElse: () => sorted.first);
                   return LineTooltipItem('${fmt(spot.y)} $unit\n${_dayMonthYear(p.$1)}',
-                      const TextStyle(color: FitCoachColors.textPrimary, fontSize: 12));
+                      const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500));
                 }).toList(),
               ),
             ),
@@ -248,34 +250,18 @@ class _ClientProgressScreenState extends ConsumerState<ClientProgressScreen> {
     final args = _ProgressArgs(widget.workspaceId, widget.clientMemberId, widget.isTrainer, _changed);
     return DefaultTabController(
       length: 5,
-      child: FcBackground(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            title: Text(widget.isTrainer ? widget.clientName : 'My progress'),
-            // Five short tabs fit a phone, so none hides off-screen.
-            bottom: const TabBar(
-              labelPadding: EdgeInsets.symmetric(horizontal: 2),
-              tabs: [Tab(text: 'Overview'), Tab(text: 'Body'), Tab(text: 'Strength'), Tab(text: 'Goals'), Tab(text: 'Photos')],
-            ),
-          ),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 820),
-                child: TabBarView(
-                  children: [
-                    _OverviewTab(key: ValueKey('o$_version'), args: args),
-                    _BodyTab(key: ValueKey('b$_version'), args: args),
-                    _StrengthTab(key: ValueKey('s$_version'), args: args),
-                    _GoalsTab(key: ValueKey('g$_version'), args: args),
-                    _PhotosTab(key: ValueKey('p$_version'), args: args),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+      child: TabbedPage(
+        title: widget.isTrainer ? widget.clientName : 'My progress',
+        maxWidth: 820,
+        // Five short tabs fit a phone, so none hides off-screen.
+        tabs: const [Tab(text: 'Overview'), Tab(text: 'Body'), Tab(text: 'Strength'), Tab(text: 'Goals'), Tab(text: 'Photos')],
+        views: [
+          _OverviewTab(key: ValueKey('o$_version'), args: args),
+          _BodyTab(key: ValueKey('b$_version'), args: args),
+          _StrengthTab(key: ValueKey('s$_version'), args: args),
+          _GoalsTab(key: ValueKey('g$_version'), args: args),
+          _PhotosTab(key: ValueKey('p$_version'), args: args),
+        ],
       ),
     );
   }
@@ -289,11 +275,11 @@ class _ProgressArgs {
   const _ProgressArgs(this.ws, this.client, this.isTrainer, this.changed);
 }
 
-Widget _loading() => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+Widget _loading() => const PageSkeleton(rows: 3);
 
 Widget _failed(Object? error, VoidCallback retry) => Padding(
       padding: const EdgeInsets.all(16),
-      child: PlatformMessage(icon: Icons.cloud_off_outlined, title: 'Could not load this', body: '$error',
+      child: PlatformMessage(error: true, icon: Icons.cloud_off_outlined, title: 'Could not load this', body: '$error',
           actionLabel: 'Try again', onAction: retry),
     );
 
@@ -365,6 +351,8 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text('Training consistency', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 6),
                     Text(o.latestMeasurementDate == null
                         ? 'No measurements recorded yet.'
                         : 'Last measured ${_dayMonthYear(o.latestMeasurementDate!)}'),
@@ -380,18 +368,44 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
               ),
               const SizedBox(height: 16),
               const FcHeading('Latest updates'),
-              if (o.updates.isEmpty) const Text('Nothing recorded yet.'),
-              for (final (kind, date, text) in o.updates)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(switch (kind) {
-                    'measurement' => Icons.straighten,
-                    'session' => Icons.fitness_center,
-                    'goal' => Icons.flag_outlined,
-                    _ => Icons.notes,
-                  }, color: FitCoachColors.accent),
-                  title: Text(text),
-                  subtitle: Text(_dayMonthYear(date)),
+              if (o.updates.isEmpty)
+                const Text('Nothing recorded yet.')
+              else
+                FcCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (final (i, (kind, date, text)) in o.updates.indexed) ...[
+                        if (i > 0) const Divider(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              FcIconTile(
+                                switch (kind) {
+                                  'measurement' => Icons.straighten,
+                                  'session' => Icons.fitness_center,
+                                  'goal' => Icons.flag_outlined,
+                                  _ => Icons.notes,
+                                },
+                                size: 32,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(text, style: Theme.of(context).textTheme.bodyLarge),
+                                    Text(_dayMonthYear(date), style: Theme.of(context).textTheme.bodySmall),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               const SizedBox(height: 8),
               FcHeading(widget.args.isTrainer ? 'Trainer notes' : 'Notes from your trainer',
@@ -548,6 +562,20 @@ class _BodyTabState extends ConsumerState<_BodyTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('$label over time', style: Theme.of(context).textTheme.titleSmall),
+                    if (points.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Text('${fmt(points.last.$2)} $unit', style: Theme.of(context).textTheme.displaySmall),
+                          if (points.length >= 2) ...[
+                            const SizedBox(width: 8),
+                            StatusPill(
+                                '${points.last.$2 - points.first.$2 > 0 ? '+' : ''}${fmt(points.last.$2 - points.first.$2)} $unit',
+                                color: FitCoachColors.textSecondary),
+                          ],
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     ProgressLineChart(
                       points: points,
@@ -576,10 +604,13 @@ class _BodyTabState extends ConsumerState<_BodyTab> {
               const SizedBox(height: 16),
               const FcHeading('History'),
               if (rows.isEmpty) const Text('No measurements yet.'),
-              for (final m in rows.reversed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: FcCard(
+              if (rows.isNotEmpty)
+                FcCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(children: [
+                    for (final (i, m) in rows.reversed.indexed) ...[
+                      if (i > 0) const Divider(),
+                      Padding(
                     padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,7 +644,9 @@ class _BodyTabState extends ConsumerState<_BodyTab> {
                           ),
                       ],
                     ),
-                  ),
+                      ),
+                    ],
+                  ]),
                 ),
             ],
           );
@@ -976,51 +1009,72 @@ class _GoalsTabState extends ConsumerState<_GoalsTab> {
     if (changed == true) widget.args.changed();
   }
 
-  Widget _goalCard(GoalInfo g) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: FcCard(
-          onTap: () => _open(g),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(g.title, style: Theme.of(context).textTheme.titleSmall)),
-                  StatusPill(goalStatuses[g.status] ?? g.status,
-                      color: switch (g.status) {
-                        'completed' => FitCoachColors.success,
-                        'paused' => FitCoachColors.warning,
-                        'cancelled' => FitCoachColors.textMuted,
-                        _ => FitCoachColors.accent,
-                      }),
-                ],
-              ),
-              Text([goalCategories[g.category] ?? g.category, if (g.exerciseName != null) g.exerciseName!,
-                if (g.targetDate != null) 'by ${_dayMonthYear(g.targetDate!)}'].join(' · '),
-                  style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 8),
-              if (g.progressPct != null) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: g.progressPct! / 100,
-                    minHeight: 8,
-                    backgroundColor: FitCoachColors.input,
-                    color: g.status == 'completed' ? FitCoachColors.success : FitCoachColors.teal,
-                  ),
+  Widget _goalCard(GoalInfo g) {
+    final theme = Theme.of(context).textTheme;
+    final color = switch (g.status) {
+      'completed' => FitCoachColors.success,
+      'paused' => FitCoachColors.warning,
+      'cancelled' => FitCoachColors.textMuted,
+      _ => FitCoachColors.accent,
+    };
+    Widget value(String text, {TextAlign align = TextAlign.start, bool current = false}) => Expanded(
+          child: Text(text,
+              textAlign: align,
+              style: theme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600, color: current ? color : FitCoachColors.textPrimary)),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: FcCard(
+        onTap: () => _open(g),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: Text(g.title, style: theme.titleMedium)),
+                const SizedBox(width: 8),
+                StatusPill(goalStatuses[g.status] ?? g.status, color: color),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text([goalCategories[g.category] ?? g.category, if (g.exerciseName != null) g.exerciseName!].join(' · '),
+                style: theme.bodySmall),
+            const SizedBox(height: 12),
+            if (g.progressPct != null) ...[
+              Row(children: [
+                value(g.valueText(g.startValue)),
+                value(g.valueText(g.currentValue), align: TextAlign.center, current: true),
+                value(g.valueText(g.targetValue), align: TextAlign.end),
+              ]),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: (g.progressPct! / 100).clamp(0, 1).toDouble(),
+                  minHeight: 8,
+                  backgroundColor: FitCoachColors.surfaceMuted,
+                  color: color == FitCoachColors.textMuted ? FitCoachColors.border : color,
                 ),
-                const SizedBox(height: 4),
-                Text('${fmt(g.progressPct!)}% · now ${g.valueText(g.currentValue)} · from ${g.valueText(g.startValue)} to ${g.valueText(g.targetValue)}',
-                    style: Theme.of(context).textTheme.bodySmall),
-              ] else
-                Text(g.targetValue == null
-                    ? 'Tracked with notes${g.updates.isEmpty ? '' : ''}'
-                    : 'Now ${g.valueText(g.currentValue)} · target ${g.valueText(g.targetValue)}',
-                    style: Theme.of(context).textTheme.bodySmall),
+              ),
+              const SizedBox(height: 6),
+              Text('${fmt(g.progressPct!)}% · now ${g.valueText(g.currentValue)} · from ${g.valueText(g.startValue)} to ${g.valueText(g.targetValue)}',
+                  style: theme.bodySmall),
+            ] else
+              Text(g.targetValue == null
+                  ? 'Tracked with notes'
+                  : 'Now ${g.valueText(g.currentValue)} · target ${g.valueText(g.targetValue)}',
+                  style: theme.bodySmall),
+            if (g.targetDate != null) ...[
+              const SizedBox(height: 2),
+              Text('Due ${_dayMonthYear(g.targetDate!)}', style: theme.bodySmall),
             ],
-          ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<GoalInfo>>(

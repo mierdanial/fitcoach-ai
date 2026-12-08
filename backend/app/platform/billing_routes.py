@@ -224,10 +224,10 @@ def get_plans(segment: str | None = Query(default=None, pattern="^(trainer|gym)$
 def checkout_return(status: str = "success") -> str:
     """Landing page after the provider's hosted checkout. It confirms nothing:
     the app waits for the verified payment event."""
-    message = ("Payment submitted. Return to FitCoach AI; your plan updates as soon as the "
+    message = ("Payment submitted. Return to CoachRing; your plan updates as soon as the "
                "payment is confirmed." if status == "success" else
-               "Payment cancelled. Return to FitCoach AI to try again.")
-    return f"<html><body style='font-family:sans-serif;padding:32px'><h2>FitCoach AI</h2><p>{message}</p></body></html>"
+               "Payment cancelled. Return to CoachRing to try again.")
+    return f"<html><body style='font-family:sans-serif;padding:32px'><h2>CoachRing</h2><p>{message}</p></body></html>"
 
 
 @router.post("/billing/webhooks/{provider}")

@@ -173,12 +173,12 @@ void main() {
 
       await pumpPlatform(tester, server, const RoleGate(), size: const Size(420, 2600));
 
-      expect(find.text('Welcome to FitCoach AI'), findsOneWidget);
+      expect(find.text('Welcome to CoachRing'), findsOneWidget);
       expect(find.text('21-day free trial'), findsOneWidget);
       // Prices and limits are the server's, not built into the app.
       expect(find.text('RM219'), findsWidgets);
       expect(find.text('RM379'), findsWidgets);
-      expect(find.text('100 clients'), findsOneWidget);
+      expect(find.textContaining('Up to 100 clients'), findsOneWidget);
       expect(find.text('Multiple branches (coming soon)'), findsOneWidget);
       expect(find.text('Compare plans'), findsOneWidget);
 
@@ -187,7 +187,7 @@ void main() {
 
       expect(trialBody, {'plan_code': 'gym_starter', 'interval': 'month'});
       // The shell replaces the plan picker once the workspace has a plan.
-      expect(find.text('Welcome to FitCoach AI'), findsNothing);
+      expect(find.text('Welcome to CoachRing'), findsNothing);
       expect(find.text('Dashboard'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
@@ -327,7 +327,7 @@ void main() {
             'id': 'inv1', 'number': 'FC-202612-ABCD1234', 'status': 'paid', 'description': 'Gym Starter (monthly)',
             'amount_cents': 21900, 'refunded_cents': 0, 'currency': 'MYR', 'issued_at': '2026-12-01T09:00:00Z',
             'period_start': '2026-12-01T00:00:00Z', 'period_end': '2027-01-01T00:00:00Z',
-            'seller': 'FitCoach AI', 'billed_to_name': 'Olivia Owner', 'billed_to_email': 'olivia@example.com',
+            'seller': 'CoachRing', 'billed_to_name': 'Olivia Owner', 'billed_to_email': 'olivia@example.com',
             'workspace_name': 'Iron House', 'plan_name': 'Gym Starter',
           };
 
@@ -498,7 +498,7 @@ void main() {
       expect(find.text('Workspace is read-only'), findsOneWidget);
       expect(find.textContaining('Please contact the workspace owner.'), findsOneWidget);
       expect(find.text('Reactivate'), findsNothing); // only owners get the action
-      expect(find.text('Billing & subscription'), findsNothing);
+      expect(find.byKey(const ValueKey('nav-Billing')), findsNothing);
     });
 
     testWidgets('a limit error offers owners the plans', (tester) async {
@@ -563,10 +563,10 @@ void main() {
     testWidgets('only platform admins see the admin entry', (tester) async {
       final server = ownerServer();
       await pumpPlatform(tester, server, const RoleGate(), size: const Size(420, 1400));
-      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.tap(find.byKey(const ValueKey('nav-more')));
       await tester.pumpAndSettle();
-      expect(find.text('Billing & subscription'), findsOneWidget);
-      expect(find.text('Platform admin'), findsNothing);
+      expect(find.byKey(const ValueKey('nav-Billing')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav-Platform admin')), findsNothing);
     });
 
     testWidgets('admin sees revenue and edits a plan price', (tester) async {
@@ -585,6 +585,10 @@ void main() {
             ],
             'payments_30d': {'succeeded': 6, 'failed': 2, 'pending': 1, 'collected_cents': 98000, 'refunded_cents': 0},
             'cancellations_30d': 1, 'cancellation_rate_30d': 0.167,
+            'total_users': 120, 'new_registrations_30d': 14,
+            'recent_activity': [
+              {'kind': 'user_registered', 'text': 'Mia Tan signed up', 'at': DateTime.now().toUtc().toIso8601String()},
+            ],
           };
       server.routes['GET /admin/plans'] = (_) => {
             'plans': [_starter],
@@ -608,14 +612,14 @@ void main() {
       };
 
       await pumpPlatform(tester, server, const RoleGate(), size: const Size(900, 1600));
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Platform admin'));
-      await tester.pumpAndSettle();
+      await openNav(tester, 'Platform admin');
 
       expect(find.text('RM1,256'), findsOneWidget); // MRR
       expect(find.text('RM15,072'), findsOneWidget); // ARR
       expect(find.text('16.7%'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget); // users
+      expect(find.text('+14 in 30 days'), findsOneWidget);
+      expect(find.text('Mia Tan signed up'), findsOneWidget);
 
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
@@ -626,7 +630,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(patch, {'monthly_price_cents': 22900});
 
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.widgetWithText(Tab, 'Settings'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'Trial length (days)'), findsOneWidget);
       expect(tester.takeException(), isNull);

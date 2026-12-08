@@ -1,5 +1,6 @@
 // Models for the multi-tenant platform API (accounts, workspaces, roles).
 import 'package:flutter/material.dart' show DateUtils;
+import '../ui/app_date.dart';
 
 enum AccountType { personalTrainer, gymOwner, gymStaff, client }
 
@@ -51,7 +52,7 @@ class PlatformUser {
   final String displayName;
   final AccountType? accountType;
 
-  /// FitCoach staff who manage plans and subscriptions. The server decides;
+  /// CoachRing staff who manage plans and subscriptions. The server decides;
   /// this only shows the menu entry.
   final bool isPlatformAdmin;
 
@@ -456,6 +457,5 @@ String relativeDay(DateTime when, {DateTime? now}) {
   if (days <= 0) return 'today';
   if (days == 1) return 'yesterday';
   if (days < 7) return '$days days ago';
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return '${when.day} ${months[when.month - 1]}';
+  return today.year == when.year ? AppDate.short(when) : AppDate.date(when);
 }

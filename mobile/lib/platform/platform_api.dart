@@ -81,10 +81,10 @@ class PlatformApi {
           .timeout(_timeout);
     } on TimeoutException {
       throw PlatformApiException(0, 'timeout',
-          'The FitCoach server took too long to respond. Try again.');
+          'The CoachRing server took too long to respond. Try again.');
     } on http.ClientException {
       throw PlatformApiException(0, 'offline',
-          'Cannot reach the FitCoach server. Check your connection and that the backend is running.');
+          'Cannot reach the CoachRing server. Check your connection and that the backend is running.');
     }
 
     dynamic decoded;
@@ -568,7 +568,7 @@ class PlatformApi {
     } on TimeoutException {
       throw PlatformApiException(0, 'timeout', 'The photo took too long to load.');
     } on http.ClientException {
-      throw PlatformApiException(0, 'offline', 'Cannot reach the FitCoach server.');
+      throw PlatformApiException(0, 'offline', 'Cannot reach the CoachRing server.');
     }
     if (response.statusCode != 200) {
       dynamic decoded;

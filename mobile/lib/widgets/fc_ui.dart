@@ -8,14 +8,13 @@ class FcBackground extends StatelessWidget {
   final Widget child;
   const FcBackground({super.key, required this.child});
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: FitCoachColors.backgroundGradient,
-        ),
+  Widget build(BuildContext context) => ColoredBox(
+        color: FitCoachColors.background,
         child: child,
       );
 }
 
+/// Section heading with an optional description and text action.
 class FcHeading extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -30,18 +29,18 @@ class FcHeading extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: FcSpace.md),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 15)),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 4),
-                    Text(subtitle!,
-                        style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 2),
+                    Text(subtitle!, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13)),
                   ],
                 ],
               ),
@@ -49,8 +48,8 @@ class FcHeading extends StatelessWidget {
             if (onAction != null)
               TextButton(
                 style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 32),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: const Size(44, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 onPressed: onAction,
                 child: Text(actionLabel ?? 'View all'),
@@ -60,66 +59,46 @@ class FcHeading extends StatelessWidget {
       );
 }
 
+/// The one primary action of a view: solid blue, full width where placed,
+/// with a loading state. [icon] is shown before the label when given.
 class FcPrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
-  final IconData icon;
+  final IconData? icon;
   final bool loading;
   const FcPrimaryButton({
     super.key,
     required this.label,
     required this.onPressed,
-    this.icon = Icons.arrow_forward_rounded,
+    this.icon,
     this.loading = false,
   });
   @override
-  Widget build(BuildContext context) => Opacity(
-        opacity: onPressed == null && !loading ? 0.5 : 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: FitCoachColors.primary,
-            borderRadius: BorderRadius.circular(17),
-            border:
-                Border.all(color: FitCoachColors.accent.withValues(alpha: 0.7)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.16),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+  Widget build(BuildContext context) => FilledButton(
+        onPressed: loading ? null : onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 38),
+          disabledBackgroundColor:
+              loading ? FitCoachColors.primary.withValues(alpha: 0.7) : FitCoachColors.surfaceMuted,
+          disabledForegroundColor: loading ? Colors.white : FitCoachColors.textDisabled,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (loading) ...[
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
               ),
+              const SizedBox(width: 10),
+            ] else if (icon != null) ...[
+              Icon(icon, size: 18),
+              const SizedBox(width: 8),
             ],
-          ),
-          child: FilledButton(
-            onPressed: loading ? null : onPressed,
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              disabledBackgroundColor: Colors.transparent,
-              shadowColor: Colors.transparent,
-              foregroundColor: FitCoachColors.onPrimary,
-              disabledForegroundColor: FitCoachColors.onPrimary,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (loading) ...[
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: FitCoachColors.onPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Flexible(child: Text(label, textAlign: TextAlign.center)),
-                if (!loading) ...[
-                  const SizedBox(width: 12),
-                  Icon(icon, size: 22)
-                ],
-              ],
-            ),
-          ),
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+          ],
         ),
       );
 }
@@ -132,25 +111,17 @@ class FcIconTile extends StatelessWidget {
     this.icon, {
     super.key,
     this.color = FitCoachColors.accent,
-    this.size = 48,
+    this.size = 36,
   });
   @override
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              color.withValues(alpha: 0.14),
-              color.withValues(alpha: 0.05)
-            ],
-          ),
-          borderRadius: BorderRadius.circular(size * 0.3),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
+          color: FitCoachColors.tintOf(color),
+          borderRadius: BorderRadius.circular(size >= 40 ? FcRadius.lg : FcRadius.md),
         ),
-        child: Icon(icon, color: color, size: size * 0.48),
+        child: Icon(icon, color: color, size: size * 0.5),
       );
 }
 
@@ -179,7 +150,7 @@ class FcProgressRing extends StatelessWidget {
     required this.value,
     required this.label,
     required this.caption,
-    this.size = 112,
+    this.size = 92,
   });
   @override
   Widget build(BuildContext context) => Semantics(
@@ -203,19 +174,13 @@ class FcProgressRing extends StatelessWidget {
                               FittedBox(
                                 child: Text(
                                   label,
-                                  style: const TextStyle(
-                                    fontSize: 27,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                  style: Theme.of(context).textTheme.displaySmall,
                                 ),
                               ),
                               Text(
                                 caption,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: FitCoachColors.textSecondary,
-                                ),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
                               ),
                             ],
                           ),
@@ -235,24 +200,17 @@ class _RingPainter extends CustomPainter {
     final rect = (Offset.zero & size).deflate(7);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 11
+      ..strokeWidth = 10
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(
       rect,
       0,
       math.pi * 2,
       false,
-      paint..color = FitCoachColors.border,
+      paint..color = FitCoachColors.surfaceMuted,
     );
     if (value > 0) {
-      paint.shader = const SweepGradient(
-        colors: [
-          FitCoachColors.highlight,
-          FitCoachColors.accent,
-          FitCoachColors.primary,
-        ],
-        transform: GradientRotation(-math.pi / 2),
-      ).createShader(rect);
+      paint.color = FitCoachColors.primary;
       canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * value, false, paint);
     }
   }

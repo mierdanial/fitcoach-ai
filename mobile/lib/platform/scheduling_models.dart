@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
+import '../ui/app_date.dart';
 
 // Times from the server come in two forms:
 // - `startsAt` (UTC instant) is sent back unchanged when booking a slot;
@@ -21,12 +22,11 @@ const monthNames = [
 String hhmm(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// "Sat 6 Dec"
-String shortDate(DateTime d) => '${weekdayShort[d.weekday - 1]} ${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
+/// "Sat, 6 Dec" (see [AppDate.day]).
+String shortDate(DateTime d) => AppDate.day(d);
 
-/// "Saturday, 6 December 2026"
-String longDate(DateTime d) =>
-    '${weekdayNames[d.weekday - 1]}, ${d.day} ${monthNames[d.month - 1]} ${d.year}';
+/// "Saturday, 6 December 2026" (see [AppDate.long]).
+String longDate(DateTime d) => AppDate.long(d);
 
 String isoDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -66,7 +66,7 @@ class BlockInfo {
       final last = localEnd.subtract(const Duration(days: 1));
       return dateOnly(last) == dateOnly(localStart)
           ? shortDate(localStart)
-          : '${shortDate(localStart)} – ${shortDate(last)}';
+          : AppDate.range(localStart, last);
     }
     return '${shortDate(localStart)}, ${hhmm(localStart)}–${hhmm(localEnd)}';
   }

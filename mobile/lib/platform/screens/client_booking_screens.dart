@@ -9,6 +9,7 @@ import '../platform_models.dart';
 import '../scheduling_models.dart';
 import 'appointment_widgets.dart';
 import 'platform_ui.dart';
+import '../../ui/components.dart';
 
 /// Client books a session with a trainer they are allowed to book.
 class BookingScreen extends ConsumerStatefulWidget {
@@ -112,10 +113,10 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             future: _trainers,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+                return const PageSkeleton(rows: 3);
               }
               if (snapshot.hasError) {
-                return PlatformMessage(
+                return PlatformMessage(error: true, 
                   icon: Icons.cloud_off_outlined,
                   title: 'Could not load trainers',
                   body: '${snapshot.error}',
@@ -146,8 +147,26 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       }),
                     ),
                     const SizedBox(height: 16),
-                  ] else
-                    FcHeading('With ${trainers.first.name}'),
+                  ] else ...[
+                    FcCard(
+                      child: Row(
+                        children: [
+                          InitialsAvatar(trainers.first.name, size: 40),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('With ${trainers.first.name}', style: Theme.of(context).textTheme.titleMedium),
+                                Text(_placeName(places), style: Theme.of(context).textTheme.bodySmall),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (_trainer != null) ...[
                     Text('Session length', style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: 8),
@@ -156,6 +175,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       children: [
                         for (final d in _trainer!.durations)
                           ChoiceChip(
+                            showCheckmark: false,
                             label: Text(durationLabel(d)),
                             selected: _duration == d,
                             onSelected: (_) => setState(() {
@@ -251,8 +271,8 @@ class _MyAppointmentsScreenState extends ConsumerState<MyAppointmentsScreen> {
                       child: FcCard(
                         child: Row(
                           children: [
-                            const FcIconTile(Icons.sports_gymnastics, color: FitCoachColors.teal),
-                            const SizedBox(width: 14),
+                            InitialsAvatar(t.trainerName!, size: 40),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,10 +298,10 @@ class _MyAppointmentsScreenState extends ConsumerState<MyAppointmentsScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+                return const PageSkeleton(rows: 3);
               }
               if (snapshot.hasError) {
-                return PlatformMessage(
+                return PlatformMessage(error: true, 
                   icon: Icons.cloud_off_outlined,
                   title: 'Could not load your sessions',
                   body: '${snapshot.error}',
@@ -305,13 +325,20 @@ class _MyAppointmentsScreenState extends ConsumerState<MyAppointmentsScreen> {
                   const FcHeading('Upcoming'),
                   if (upcoming.isEmpty)
                     const Text('No upcoming sessions.', style: TextStyle(color: FitCoachColors.textMuted)),
-                  for (final a in upcoming)
-                    AppointmentTile(appointment: a, showClient: false, showTrainer: true, showDate: true, onTap: () => open(a)),
+                  if (upcoming.isNotEmpty)
+                    AppointmentGroup(tiles: [
+                      for (final a in upcoming)
+                        AppointmentTile(
+                            appointment: a, showClient: false, showTrainer: true, showDate: true, grouped: true, onTap: () => open(a)),
+                    ]),
                   if (past.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     const FcHeading('History'),
-                    for (final a in past.take(30))
-                      AppointmentTile(appointment: a, showClient: false, showTrainer: true, showDate: true, onTap: () => open(a)),
+                    AppointmentGroup(tiles: [
+                      for (final a in past.take(30))
+                        AppointmentTile(
+                            appointment: a, showClient: false, showTrainer: true, showDate: true, grouped: true, onTap: () => open(a)),
+                    ]),
                   ],
                 ],
               );

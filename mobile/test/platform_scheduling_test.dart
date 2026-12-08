@@ -101,7 +101,7 @@ void main() {
 
   test('blocked whole days read as a date range', () {
     final info = AvailabilityInfo.fromJson(availabilityJson());
-    expect(info.blocks.single.label, 'Fri 25 Dec – Sat 26 Dec');
+    expect(info.blocks.single.label, '25 – 26 Dec 2026');
     expect(durationLabel(90), '1 h 30 min');
   });
 
@@ -121,7 +121,7 @@ void main() {
 
     expect(find.text('09:00–12:00'), findsOneWidget);
     expect(find.text('Rest day'), findsNWidgets(5));
-    expect(find.text('Fri 25 Dec – Sat 26 Dec'), findsOneWidget);
+    expect(find.text('25 – 26 Dec 2026'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget); // nothing to save yet
 
     await tester.tap(find.byTooltip('Remove Monday 09:00–12:00'));

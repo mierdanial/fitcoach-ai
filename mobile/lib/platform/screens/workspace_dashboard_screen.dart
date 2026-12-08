@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../ui/components.dart';
+import '../../ui/tutorial.dart';
 import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
@@ -49,23 +51,25 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
     return dashboard;
   }
 
-  Widget _todayCard(bool showTrainer) => FcCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FcHeading('Today',
-                subtitle: longDate(DateTime.now()), actionLabel: 'Schedule', onAction: () => widget.onOpenTab('Schedule')),
-            if (_today.isEmpty) const Text('No sessions today.'),
-            for (final a in _today)
-              AppointmentTile(
-                appointment: a,
-                showTrainer: showTrainer,
-                onTap: () async {
-                  if (await showAppointmentSheet(context, a)) _reload();
-                },
+  Widget _todayCard(bool showTrainer) => SectionCard(
+        title: 'Today',
+        subtitle: longDate(DateTime.now()),
+        actionLabel: 'Open schedule',
+        onAction: () => widget.onOpenTab('Schedule'),
+        child: _today.isEmpty
+            ? const InlineEmpty(icon: Icons.event_available_outlined, message: 'No sessions today.')
+            : Column(
+                children: [
+                  for (final a in _today)
+                    AppointmentTile(
+                      appointment: a,
+                      showTrainer: showTrainer,
+                      onTap: () async {
+                        if (await showAppointmentSheet(context, a)) _reload();
+                      },
+                    ),
+                ],
               ),
-          ],
-        ),
       );
 
   void _reload() => setState(() {
@@ -75,22 +79,28 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
   @override
   Widget build(BuildContext context) {
     final name = ref.watch(platformProvider).value?.user.displayName.split(' ').first ?? '';
+    final pad = FcSpace.page(MediaQuery.sizeOf(context).width);
     return FutureBuilder<DashboardInfo>(
       future: _future,
       builder: (context, snapshot) {
+        final done = snapshot.connectionState == ConnectionState.done;
+        final d = done && !snapshot.hasError ? snapshot.data : null;
         final children = <Widget>[
-          Text(name.isEmpty ? 'Welcome back' : 'Hey $name',
-              style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 4),
+          PageHeader(
+            title: name.isEmpty ? 'Welcome back' : '${greeting()}, $name',
+            description: d == null
+                ? null
+                : d.isBusiness
+                    ? 'Here is ${d.workspaceName} today.'
+                    : d.workspaceType == 'gym'
+                        ? 'Trainer at ${d.workspaceName}'
+                        : d.workspaceName,
+          ),
         ];
-        if (snapshot.connectionState != ConnectionState.done) {
-          children.add(const Padding(
-            padding: EdgeInsets.all(40),
-            child: Center(child: CircularProgressIndicator()),
-          ));
+        if (!done) {
+          children.add(const PageSkeleton(stats: 4, rows: 4));
         } else if (snapshot.hasError) {
-          children.add(const SizedBox(height: 16));
-          children.add(PlatformMessage(
+          children.add(PlatformMessage(error: true, 
             icon: Icons.cloud_off_outlined,
             title: 'Could not load your dashboard',
             body: snapshot.error.toString(),
@@ -98,8 +108,7 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
             onAction: _reload,
           ));
         } else {
-          final d = snapshot.data!;
-          children.addAll(d.isBusiness ? _business(d) : _trainer(d));
+          children.addAll(d!.isBusiness ? _business(d) : _trainer(d));
         }
         return RefreshIndicator(
           onRefresh: () async {
@@ -107,7 +116,7 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
             await _future.then((_) {}, onError: (_) {});
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: EdgeInsets.fromLTRB(pad, FcSpace.xl, pad, FcSpace.xxl),
             children: children,
           ),
         );
@@ -118,14 +127,11 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
   // ------------------------------------------------------ gym business
 
   List<Widget> _business(DashboardInfo d) => [
-        Text('Here is ${d.workspaceName} today.',
-            style: const TextStyle(color: FitCoachColors.textSecondary)),
-        const SizedBox(height: 20),
         if (d.pendingRequests > 0 || d.unassignedClients > 0 || d.pendingBookings > 0 || d.conflicts > 0) ...[
           _AttentionCard(items: [
             if (d.conflicts > 0)
               _Attention('${d.conflicts} booking${_s(d.conflicts)} clash with changed hours or days off',
-                  'Fix', () => widget.onOpenTab('Schedule')),
+                  'Fix', () => widget.onOpenTab('Schedule'), urgent: true),
             if (d.pendingBookings > 0)
               _Attention('${d.pendingBookings} booking${_s(d.pendingBookings)} to answer',
                   'Open', () => widget.onOpenTab('Schedule')),
@@ -136,80 +142,107 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
               _Attention('${d.pendingRequests} request${_s(d.pendingRequests)} waiting for approval',
                   'Review', () => widget.onOpenTab('Clients')),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: FcSpace.lg),
         ],
-        _MetricGrid(metrics: [
-          _Metric('Clients', d.clients, Icons.people_alt_outlined,
-              caption: '+${d.newClients30d} in 30 days'),
-          _Metric('Trainers', d.trainers, Icons.sports_gymnastics,
-              caption: '${d.managers} manager${_s(d.managers)}'),
-          _Metric('Sessions', d.upcomingSessions7d, Icons.event_available_outlined,
-              caption: 'next 7 days'),
-          _Metric('Bookings', d.pendingBookings, Icons.pending_actions, caption: 'to answer'),
-          _Metric('Requests', d.pendingRequests, Icons.how_to_reg_outlined, caption: 'to join'),
-          _Metric('Invitations', d.pendingInvitations, Icons.mail_outline, caption: 'pending'),
-        ]),
-        const SizedBox(height: 20),
-        _todayCard(true),
-        const SizedBox(height: 20),
-        FcCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FcHeading('Trainer load',
-                  subtitle: 'Active clients per trainer',
-                  actionLabel: 'Team',
-                  onAction: () => widget.onOpenTab('Team')),
-              if (d.trainerLoad.isEmpty)
-                const Text('No trainers yet. Invite your first trainer from the Team tab.')
-              else
-                for (final t in d.trainerLoad) _LoadBar(load: t, max: _maxLoad(d)),
-            ],
+        StatGrid(children: [
+          StatCard(
+            label: 'Clients',
+            value: '${d.clients}',
+            icon: Icons.people_alt_outlined,
+            caption: '+${d.newClients30d} in 30 days',
+            captionColor: d.newClients30d > 0 ? FitCoachColors.success : null,
+            onTap: () => widget.onOpenTab('Clients'),
           ),
-        ),
-        const SizedBox(height: 16),
-        FcCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const FcHeading('Recent activity'),
-              if (d.activity.isEmpty)
-                const Text('Nothing yet.')
-              else
-                for (final a in d.activity)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
+          StatCard(
+            label: 'Trainers',
+            value: '${d.trainers}',
+            icon: Icons.sports_gymnastics,
+            caption: '${d.managers} manager${_s(d.managers)}',
+            onTap: () => widget.onOpenTab('Team'),
+          ),
+          StatCard(
+            label: 'Upcoming',
+            value: '${d.upcomingSessions7d}',
+            icon: Icons.event_available_outlined,
+            caption: 'sessions in 7 days',
+            onTap: () => widget.onOpenTab('Schedule'),
+          ),
+          StatCard(
+            label: 'Bookings',
+            value: '${d.pendingBookings}',
+            icon: Icons.pending_actions,
+            caption: 'to answer',
+            captionColor: d.pendingBookings > 0 ? FitCoachColors.warning : null,
+            onTap: () => widget.onOpenTab('Schedule'),
+          ),
+          StatCard(
+            label: 'Join requests',
+            value: '${d.pendingRequests}',
+            icon: Icons.how_to_reg_outlined,
+            caption: 'to review',
+            captionColor: d.pendingRequests > 0 ? FitCoachColors.warning : null,
+            onTap: () => widget.onOpenTab('Clients'),
+          ),
+          StatCard(
+            label: 'Invitations',
+            value: '${d.pendingInvitations}',
+            icon: Icons.mail_outline,
+            caption: 'pending',
+            onTap: () => widget.onOpenTab('Team'),
+          ),
+        ]),
+        const SizedBox(height: FcSpace.lg),
+        SplitLayout(
+          main: [
+            _todayCard(true),
+            SectionCard(
+              title: 'Recent activity',
+              child: d.activity.isEmpty
+                  ? const InlineEmpty(icon: Icons.history, message: 'Nothing yet.')
+                  : Column(
+                      children: [
+                        for (var i = 0; i < d.activity.length; i++)
+                          _ActivityRow(item: d.activity[i], last: i == d.activity.length - 1),
+                      ],
+                    ),
+            ),
+          ],
+          side: [
+            SectionCard(
+              title: 'Trainer load',
+              subtitle: 'Active clients per trainer',
+              actionLabel: 'Team',
+              onAction: () => widget.onOpenTab('Team'),
+              child: d.trainerLoad.isEmpty
+                  ? const InlineEmpty(
+                      icon: Icons.sports_gymnastics,
+                      message: 'No trainers yet. Invite your first trainer from the Team page.')
+                  : Column(children: [for (final t in d.trainerLoad) _LoadBar(load: t, max: _maxLoad(d))]),
+            ),
+            FcCard(
+              key: const Key('open-progress-analytics'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => GymProgressAnalyticsScreen(workspaceId: widget.workspaceId),
+              )),
+              child: Row(
+                children: [
+                  const FcIconTile(Icons.insights_outlined, color: FitCoachColors.secondary),
+                  const SizedBox(width: FcSpace.md),
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.only(top: 6),
-                          child: Icon(Icons.circle, size: 8, color: FitCoachColors.accent),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text(a.text)),
-                        const SizedBox(width: 8),
-                        Text(relativeDay(a.at), style: Theme.of(context).textTheme.bodySmall),
+                        Text('Client progression', style: Theme.of(context).textTheme.titleSmall),
+                        Text('Training activity and goals across the gym',
+                            style: Theme.of(context).textTheme.bodySmall),
                       ],
                     ),
                   ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        FcCard(
-          key: const Key('open-progress-analytics'),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => GymProgressAnalyticsScreen(workspaceId: widget.workspaceId),
-          )),
-          child: const Row(
-            children: [
-              FcIconTile(Icons.insights_outlined, color: FitCoachColors.teal),
-              SizedBox(width: 14),
-              Expanded(child: Text('Client progression: training activity and goals across the gym')),
-              Icon(Icons.chevron_right, color: FitCoachColors.textMuted),
-            ],
-          ),
+                  const Icon(Icons.chevron_right, color: FitCoachColors.textMuted),
+                ],
+              ),
+            ),
+          ],
         ),
       ];
 
@@ -219,13 +252,6 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
   // ---------------------------------------------------------- trainer
 
   List<Widget> _trainer(DashboardInfo d) => [
-        Text(
-          d.workspaceType == 'gym'
-              ? 'Trainer at ${d.workspaceName}'
-              : d.workspaceName,
-          style: const TextStyle(color: FitCoachColors.textSecondary),
-        ),
-        const SizedBox(height: 20),
         if (d.pendingRequests > 0 || d.pendingBookings > 0 || d.conflicts > 0 ||
             d.sessionsToRecord > 0 || d.draftSessions > 0) ...[
           _AttentionCard(items: [
@@ -237,7 +263,7 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
                   'Open', () => widget.onOpenTab('Training')),
             if (d.conflicts > 0)
               _Attention('${d.conflicts} booking${_s(d.conflicts)} clash with your changed hours or days off',
-                  'Fix', () => widget.onOpenTab('Schedule')),
+                  'Fix', () => widget.onOpenTab('Schedule'), urgent: true),
             if (d.pendingBookings > 0)
               _Attention('${d.pendingBookings} booking${_s(d.pendingBookings)} to answer',
                   'Open', () => widget.onOpenTab('Schedule')),
@@ -245,121 +271,170 @@ class _WorkspaceDashboardScreenState extends ConsumerState<WorkspaceDashboardScr
               _Attention('${d.pendingRequests} client request${_s(d.pendingRequests)} to review',
                   'Review', () => widget.onOpenTab('Clients')),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: FcSpace.lg),
         ],
-        _MetricGrid(metrics: [
-          _Metric('My clients', d.clients, Icons.people_alt_outlined),
-          _Metric('New', d.newClients30d, Icons.trending_up, caption: 'last 30 days'),
-          _Metric('Sessions', d.upcomingSessions7d, Icons.event_available_outlined,
-              caption: 'next 7 days'),
-          _Metric('Bookings', d.pendingBookings, Icons.pending_actions, caption: 'to answer'),
-        ]),
-        const SizedBox(height: 20),
-        _todayCard(false),
-        const SizedBox(height: 20),
-        FcCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FcHeading('Latest clients',
-                  actionLabel: 'All clients', onAction: () => widget.onOpenTab('Clients')),
-              if (d.recentClients.isEmpty)
-                const Text('No clients yet. Share your code or invite clients by email.')
-              else
-                for (final c in d.recentClients)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      backgroundColor: FitCoachColors.primaryContainer,
-                      child: Text(c.name.isEmpty ? '?' : c.name[0].toUpperCase()),
-                    ),
-                    title: Text(c.name),
-                    subtitle: Text('Joined ${relativeDay(c.since)}'),
-                  ),
-            ],
+        StatGrid(children: [
+          StatCard(
+            label: 'My clients',
+            value: '${d.clients}',
+            icon: Icons.people_alt_outlined,
+            caption: '+${d.newClients30d} in 30 days',
+            captionColor: d.newClients30d > 0 ? FitCoachColors.success : null,
+            onTap: () => widget.onOpenTab('Clients'),
           ),
+          StatCard(
+            label: 'Upcoming',
+            value: '${d.upcomingSessions7d}',
+            icon: Icons.event_available_outlined,
+            caption: 'sessions in 7 days',
+            onTap: () => widget.onOpenTab('Schedule'),
+          ),
+          StatCard(
+            label: 'Recorded',
+            value: '${d.sessionsCompleted30d}',
+            icon: Icons.task_alt,
+            caption: 'sessions in 30 days',
+            onTap: () => widget.onOpenTab('Training'),
+          ),
+          StatCard(
+            label: 'Bookings',
+            value: '${d.pendingBookings}',
+            icon: Icons.pending_actions,
+            caption: 'to answer',
+            captionColor: d.pendingBookings > 0 ? FitCoachColors.warning : null,
+            onTap: () => widget.onOpenTab('Schedule'),
+          ),
+        ]),
+        const SizedBox(height: FcSpace.lg),
+        SplitLayout(
+          main: [_todayCard(false)],
+          side: [
+            SectionCard(
+              title: 'Latest clients',
+              actionLabel: 'All clients',
+              onAction: () => widget.onOpenTab('Clients'),
+              child: d.recentClients.isEmpty
+                  ? const InlineEmpty(
+                      icon: Icons.person_add_alt,
+                      message: 'No clients yet. Share your code or invite clients by email.')
+                  : Column(
+                      children: [
+                        for (final c in d.recentClients)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                InitialsAvatar(c.name, size: 36),
+                                const SizedBox(width: FcSpace.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(c.name, style: Theme.of(context).textTheme.titleSmall),
+                                      Text('Joined ${relativeDay(c.since)}',
+                                          style: Theme.of(context).textTheme.bodySmall),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+            if (d.trainerCode != null) TutorialAnchor(id: 'trainer-code', child: TrainerCodeCard(code: d.trainerCode!)),
+          ],
         ),
-        if (d.trainerCode != null) ...[
-          const SizedBox(height: 16),
-          TrainerCodeCard(code: d.trainerCode!),
-        ],
       ];
 
   static String _s(int n) => n == 1 ? '' : 's';
-}
-
-class _Metric {
-  final String label;
-  final int value;
-  final IconData icon;
-  final String? caption;
-  const _Metric(this.label, this.value, this.icon, {this.caption});
-}
-
-class _MetricGrid extends StatelessWidget {
-  final List<_Metric> metrics;
-  const _MetricGrid({required this.metrics});
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 640 ? 4 : 2;
-          final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
-          return Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final m in metrics)
-                SizedBox(
-                  width: width,
-                  child: FcCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(m.icon, color: FitCoachColors.accent, size: 22),
-                        const SizedBox(height: 10),
-                        Text('${m.value}',
-                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                fontFeatures: const [FontFeature.tabularFigures()])),
-                        Text(m.label, style: Theme.of(context).textTheme.titleSmall),
-                        if (m.caption != null)
-                          Text(m.caption!, style: Theme.of(context).textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      );
 }
 
 class _Attention {
   final String text;
   final String action;
   final VoidCallback onTap;
-  const _Attention(this.text, this.action, this.onTap);
+  final bool urgent;
+  const _Attention(this.text, this.action, this.onTap, {this.urgent = false});
 }
 
+/// "Needs attention" list: what to do next, most urgent first.
 class _AttentionCard extends StatelessWidget {
   final List<_Attention> items;
   const _AttentionCard({required this.items});
 
   @override
-  Widget build(BuildContext context) => FcCard(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+  Widget build(BuildContext context) => TutorialAnchor(
+        id: 'attention',
+        child: FcCard(
+        padding: EdgeInsets.zero,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final item in items)
-              Row(
-                children: [
-                  const Icon(Icons.error_outline, color: FitCoachColors.warning, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(item.text)),
-                  TextButton(onPressed: item.onTap, child: Text(item.action)),
-                ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(FcSpace.lg, FcSpace.md, FcSpace.lg, FcSpace.xs),
+              child: Row(children: [
+                Text('Needs attention', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(width: FcSpace.sm),
+                StatusBadge('${items.length}', color: FitCoachColors.warning),
+              ]),
+            ),
+            for (var i = 0; i < items.length; i++)
+              Container(
+                padding: const EdgeInsets.fromLTRB(FcSpace.lg, 2, FcSpace.sm, 2),
+                decoration: BoxDecoration(
+                  border: i == 0 ? null : const Border(top: BorderSide(color: FitCoachColors.border)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(items[i].urgent ? Icons.error_outline : Icons.radio_button_checked,
+                        color: items[i].urgent ? FitCoachColors.danger : FitCoachColors.warning, size: 18),
+                    const SizedBox(width: FcSpace.md),
+                    Expanded(child: Text(items[i].text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: FitCoachColors.textPrimary))),
+                    TextButton(onPressed: items[i].onTap, child: Text(items[i].action)),
+                  ],
+                ),
               ),
+            const SizedBox(height: FcSpace.xs),
+          ],
+        ),
+      ),
+      );
+}
+
+class _ActivityRow extends StatelessWidget {
+  final ActivityItem item;
+  final bool last;
+  const _ActivityRow({required this.item, required this.last});
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Column(
+              children: [
+                const SizedBox(height: 6),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(color: FitCoachColors.primary, shape: BoxShape.circle),
+                ),
+                if (!last)
+                  const Expanded(child: VerticalDivider(width: 8, thickness: 1, color: FitCoachColors.border)),
+              ],
+            ),
+            const SizedBox(width: FcSpace.md),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: FcSpace.md),
+                child: Text(item.text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: FitCoachColors.textPrimary)),
+              ),
+            ),
+            const SizedBox(width: FcSpace.sm),
+            Text(relativeDay(item.at), style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       );
@@ -378,23 +453,29 @@ class _LoadBar extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Text(load.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: Text(load.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: FitCoachColors.textPrimary)),
+                ),
                 if (load.pendingRequests > 0) ...[
-                  StatusPill('${load.pendingRequests} pending', color: FitCoachColors.warning),
+                  StatusBadge('${load.pendingRequests} pending', color: FitCoachColors.warning),
                   const SizedBox(width: 8),
                 ],
                 Text('${load.clients}',
-                    style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ),
             const SizedBox(height: 6),
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(FcRadius.pill),
               child: LinearProgressIndicator(
                 value: load.clients / max,
-                minHeight: 8,
-                backgroundColor: FitCoachColors.input,
-                color: FitCoachColors.teal,
+                minHeight: 6,
+                backgroundColor: FitCoachColors.surfaceMuted,
+                color: FitCoachColors.primary,
               ),
             ),
           ],

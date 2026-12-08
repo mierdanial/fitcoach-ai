@@ -6,6 +6,8 @@ import '../core/startup/startup_ready.dart';
 import '../core/theme/app_theme.dart';
 import '../state/fitcoach_controller.dart';
 import '../state/navigation_controller.dart';
+import '../ui/adaptive_shell.dart';
+import '../ui/components.dart';
 import '../widgets/fc_ui.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
@@ -15,22 +17,38 @@ import 'dashboard_screen.dart';
 import 'coach_screen.dart';
 import 'startup_screen.dart';
 
+/// A page added to the personal app by the platform layer, e.g. a client's
+/// appointments. Shown after the personal pages in the navigation.
+class ShellPage {
+  final ShellDestination destination;
+  final WidgetBuilder build;
+  const ShellPage(this.destination, this.build);
+}
+
 class AppShell extends ConsumerStatefulWidget {
-  /// Extra drawer entries supplied by the platform layer (coaching,
-  /// invitations, workspace switching). Empty for the personal-only app.
-  final List<Widget> drawerExtras;
+  /// Extra account-menu entries (e.g. "Back to my workspace").
+  final List<ShellMenuEntry> menuExtras;
 
   /// Optional section shown on Home under the greeting.
   final Widget? homeHeader;
 
-  /// Extra app-bar buttons (e.g. notifications) from the platform layer.
+  /// Extra top-bar buttons (e.g. notifications) from the platform layer.
   final List<Widget> appBarActions;
+
+  /// Coaching pages for platform clients.
+  final List<ShellPage> extraPages;
+
+  /// Account menu supplied by the platform layer; the personal-only app
+  /// builds its own from the signed-in Firebase user.
+  final ShellAccount? account;
 
   const AppShell({
     super.key,
-    this.drawerExtras = const [],
+    this.menuExtras = const [],
     this.homeHeader,
     this.appBarActions = const [],
+    this.extraPages = const [],
+    this.account,
   });
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
@@ -47,23 +65,26 @@ class _AppShellState extends ConsumerState<AppShell> {
         const DashboardScreen(),
         const CoachScreen(),
       ];
-  static const _labels = [
-    'Home',
-    'Profile',
-    'Training plans',
-    'Workout log',
-    'Progress',
-    'AI Coach',
-  ];
-  static const _icons = [
-    Icons.home_outlined,
-    Icons.person_outline,
-    Icons.fitness_center,
-    Icons.add_circle_outline,
-    Icons.bar_chart_rounded,
-    Icons.auto_awesome,
-  ];
-  static const _bottomPages = [0, 2, 5, 4, 1];
+  static const _training = 'My training';
+  static const _pages = <int, ShellDestination>{
+    0: ShellDestination(label: 'Home', icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, section: _training),
+    2: ShellDestination(label: 'Workouts', icon: Icons.fitness_center_outlined, selectedIcon: Icons.fitness_center, section: _training),
+    5: ShellDestination(label: 'AI Coach', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome, section: _training),
+    4: ShellDestination(label: 'Progress', icon: Icons.bar_chart_rounded, section: _training),
+    3: ShellDestination(label: 'Workout log', icon: Icons.add_circle_outline, selectedIcon: Icons.add_circle, section: _training),
+    1: ShellDestination(label: 'Profile', icon: Icons.person_outline, selectedIcon: Icons.person, section: 'Account'),
+  };
+
+  /// Page index for each navigation position: the personal pages first,
+  /// then the platform's coaching pages, then the profile.
+  List<int> get _order => [
+        0, 2, 5, 4, 3,
+        for (var i = 0; i < widget.extraPages.length; i++) _screens.length + i,
+        1,
+      ];
+
+  ShellDestination _destination(int page) =>
+      page < _screens.length ? _pages[page]! : widget.extraPages[page - _screens.length].destination;
 
   void _navigate(int index, FitCoachState state) {
     final reason = index == 2 && !state.hasProfile
@@ -81,26 +102,13 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text(
-          'Are you sure you want to sign out of FitCoach AI?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: 'Sign out?',
+      message: 'Are you sure you want to sign out of CoachRing?',
+      confirmLabel: 'Sign out',
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     try {
       await _authService.logout();
     } catch (error) {
@@ -112,10 +120,20 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
   }
 
+  ShellAccount get _personalAccount {
+    final user = _authService.currentUser;
+    final email = user?.email ?? 'Signed in';
+    final name = (user?.displayName?.trim().isNotEmpty ?? false)
+        ? user!.displayName!.trim()
+        : email.split('@').first;
+    return ShellAccount(name: name, email: email, menu: widget.menuExtras, onSignOut: _logout);
+  }
+
   @override
   Widget build(BuildContext context) {
     final asyncState = ref.watch(fitCoachProvider);
     final requested = ref.watch(navigationProvider);
+    final pageCount = _screens.length + widget.extraPages.length;
     final screen = asyncState.when(
       loading: () => const StartupScreen(status: 'Loading your training…'),
       error: (error, _) => StartupReady(
@@ -130,7 +148,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   const FcIconTile(Icons.cloud_off_outlined),
                   const SizedBox(height: 16),
                   Text(
-                    'Unable to initialise FitCoach AI.\n$error',
+                    'Unable to initialise CoachRing.\n$error',
                     textAlign: TextAlign.center,
                   ),
                   TextButton(
@@ -144,7 +162,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
       ),
       data: (state) {
-        final current = requested < 0 || requested >= _screens.length
+        final current = requested < 0 || requested >= pageCount
             ? 0
             : requested == 2 && !state.hasProfile
                 ? 1
@@ -152,168 +170,43 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ? (state.hasProfile ? 2 : 1)
                     : requested;
         _visited.add(current);
-        final user = _authService.currentUser;
+        final order = _order;
         return StartupReady(
           key: const ValueKey('training-content'),
-          child: FcBackground(
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                title: Row(
-                  mainAxisSize: MainAxisSize.min,
+          child: AdaptiveShell(
+            destinations: [for (final page in order) _destination(page)],
+            selectedIndex: order.indexOf(current),
+            onSelect: (i) => _navigate(order[i], state),
+            account: widget.account ?? _personalAccount,
+            actions: widget.appBarActions,
+            banner: state.cloudSyncIncomplete
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(FcSpace.lg, FcSpace.md, FcSpace.lg, 0),
+                    child: NoticeBanner(
+                      icon: Icons.cloud_off_outlined,
+                      color: FitCoachColors.warning,
+                      title: 'Showing saved data. Cloud sync is taking longer.',
+                      actionLabel: 'Retry sync',
+                      onAction: () => ref.read(fitCoachProvider.notifier).retryCloudSync(),
+                    ),
+                  )
+                : null,
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1040),
+                child: IndexedStack(
+                  index: current,
                   children: [
-                    const FcBrandMark(size: 28),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        current == 0 ? 'FitCoach AI' : _labels[current],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                actions: [
-                  ...widget.appBarActions,
-                  IconButton(
-                    tooltip: 'AI Coach',
-                    onPressed: () => _navigate(5, state),
-                    icon: const Icon(
-                      Icons.auto_awesome,
-                      color: FitCoachColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ),
-              drawer: NavigationDrawer(
-                selectedIndex: current,
-                onDestinationSelected: (index) {
-                  Navigator.pop(context);
-                  _navigate(index, state);
-                },
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const FcBrandMark(size: 52),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Your stronger self.',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(user?.email ?? 'Signed in'),
-                        const SizedBox(height: 8),
-                        Text(
-                          user?.emailVerified == true
-                              ? 'Email verified'
-                              : 'Email not verified',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  for (var i = 0; i < _labels.length; i++)
-                    NavigationDrawerDestination(
-                      icon: Icon(_icons[i]),
-                      label: Text(_labels[i]),
-                    ),
-                  if (widget.drawerExtras.isNotEmpty) ...[
-                    const Divider(),
-                    ...widget.drawerExtras,
-                  ],
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(Icons.logout),
-                    title: const Text('Sign out'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _logout();
-                    },
-                  ),
-                ],
-              ),
-              body: Column(
-                children: [
-                  if (state.cloudSyncIncomplete)
-                    MaterialBanner(
-                      forceActionsBelow: true,
-                      content: const Text(
-                        'Showing saved data. Cloud sync is taking longer.',
-                      ),
-                      leading: const Icon(Icons.cloud_off_outlined),
-                      actions: [
-                        TextButton(
-                          onPressed: () => ref
-                              .read(fitCoachProvider.notifier)
-                              .retryCloudSync(),
-                          child: const Text('Retry sync'),
-                        ),
-                      ],
-                    ),
-                  Expanded(
-                    child: SafeArea(
-                      bottom: false,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 900),
-                          child: IndexedStack(
-                            index: current,
-                            children: [
-                              for (var i = 0; i < _screens.length; i++)
-                                if (_visited.contains(i) &&
-                                    (i != 2 || state.hasProfile) &&
-                                    (i != 5 || state.hasPlan))
-                                  _screens[i]
-                                else
-                                  const SizedBox.shrink(),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              bottomNavigationBar: Container(
-                decoration: const BoxDecoration(
-                  gradient: FitCoachColors.cardGradient,
-                  border: Border(top: BorderSide(color: FitCoachColors.border)),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                child: NavigationBar(
-                  selectedIndex: _bottomPages.contains(current)
-                      ? _bottomPages.indexOf(current)
-                      : 1,
-                  onDestinationSelected: (index) =>
-                      _navigate(_bottomPages[index], state),
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.home_outlined),
-                      selectedIcon: Icon(Icons.home_rounded),
-                      label: 'Home',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.fitness_center),
-                      label: 'Workouts',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.auto_awesome_outlined),
-                      selectedIcon: Icon(Icons.auto_awesome),
-                      label: 'Coach',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.bar_chart_rounded),
-                      label: 'Progress',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.person_outline),
-                      selectedIcon: Icon(Icons.person),
-                      label: 'Profile',
-                    ),
+                    for (var i = 0; i < pageCount; i++)
+                      if (_visited.contains(i) &&
+                          (i != 2 || state.hasProfile) &&
+                          (i != 5 || state.hasPlan))
+                        i < _screens.length
+                            ? _screens[i]
+                            : Builder(builder: widget.extraPages[i - _screens.length].build)
+                      else
+                        const SizedBox.shrink(),
                   ],
                 ),
               ),

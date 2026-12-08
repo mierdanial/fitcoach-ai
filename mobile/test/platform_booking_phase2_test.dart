@@ -257,7 +257,7 @@ void main() {
     Map<String, dynamic>? patched;
     server.routes['PATCH /workspaces/w1'] = (body) => patched = body;
     await pumpPlatform(tester, server, const RoleGate(), size: const Size(420, 2000));
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Workspace'));
+    await openNav(tester, 'Settings');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('timezone')));
     await tester.pumpAndSettle();

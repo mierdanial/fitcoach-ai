@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../ui/app_date.dart';
+
 import '../core/theme/app_theme.dart';
 import '../core/utils/training_summary.dart';
 import '../core/utils/workout_analytics.dart';
@@ -70,7 +72,7 @@ class ProgressStrengthCard extends StatelessWidget {
                   const SizedBox(height: 14),
                   Semantics(
                     label:
-                        'Lifting history. ${lifting.map((entry) => '${entry.exercise}, ${localizations.formatShortMonthDay(entry.date)}, ${kg(entry.volume)} kilograms total').join('. ')}',
+                        'Lifting history. ${lifting.map((entry) => '${entry.exercise}, ${AppDate.date(entry.date)}, ${kg(entry.volume)} kilograms total').join('. ')}',
                     child: SizedBox(
                       height: 190,
                       child: LineChart(
@@ -142,15 +144,12 @@ class ProgressStrengthCard extends StatelessWidget {
                               fitInsideHorizontally: true,
                               fitInsideVertically: true,
                               maxContentWidth: 180,
-                              getTooltipColor: (_) =>
-                                  FitCoachColors.surfaceHover,
+                              getTooltipColor: (_) => FitCoachColors.sidebar,
                               getTooltipItems: (spots) => spots.map((spot) {
                                 final entry = lifting[spot.x.round()];
                                 return LineTooltipItem(
-                                  '${entry.exercise}\n${localizations.formatShortMonthDay(entry.date)}\n${kg(entry.volume)} kg total',
-                                  const TextStyle(
-                                      color: FitCoachColors.textPrimary,
-                                      fontSize: 12),
+                                  '${entry.exercise}\n${AppDate.date(entry.date)}\n${kg(entry.volume)} kg total',
+                                  const TextStyle(color: Colors.white, fontSize: 12),
                                 );
                               }).toList(),
                             ),
@@ -161,13 +160,13 @@ class ProgressStrengthCard extends StatelessWidget {
                                 for (var i = 0; i < lifting.length; i++)
                                   FlSpot(i.toDouble(), lifting[i].volume),
                               ],
-                              color: FitCoachColors.primary,
+                              color: FitCoachColors.secondary,
                               barWidth: 3,
                               isCurved: false,
                               dotData: const FlDotData(show: true),
                               belowBarData: BarAreaData(
                                 show: true,
-                                color: FitCoachColors.primary
+                                color: FitCoachColors.secondary
                                     .withValues(alpha: 0.08),
                               ),
                             ),

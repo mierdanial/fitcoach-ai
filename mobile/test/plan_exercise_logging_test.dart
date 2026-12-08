@@ -86,6 +86,8 @@ void main() {
     final target = find.byKey(const ValueKey('log-plan-exercise-0-1'));
     await tester.scrollUntilVisible(target, 250,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(target); // built in the cache area is not on screen
+    await tester.pumpAndSettle();
     await tester.tap(target);
     await tester.pumpAndSettle();
     await tester.enterText(field('weight'), '0');

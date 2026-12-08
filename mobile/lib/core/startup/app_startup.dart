@@ -116,7 +116,7 @@ class _AppStartupState extends State<AppStartup>
                 opacity: _coverOpacity,
                 child: StartupScreen(
                   status: _failed
-                      ? 'FitCoach couldn’t start. Please try again.'
+                      ? 'CoachRing couldn’t start. Please try again.'
                       : 'Getting your coach ready…',
                   onRetry: _failed ? _retry : null,
                 ),

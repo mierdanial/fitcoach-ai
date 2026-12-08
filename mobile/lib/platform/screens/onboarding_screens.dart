@@ -7,6 +7,8 @@ import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
 import 'platform_ui.dart';
+import '../../ui/app_date.dart';
+import '../../ui/components.dart';
 
 // ------------------------------------------------------- role selection
 
@@ -49,7 +51,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
           ),
         ],
         children: [
-          const FcHeading('How will you use FitCoach?',
+          const FcHeading('How will you use CoachRing?',
               subtitle: 'Choose the option that fits you. Trainers and gyms get a business '
                   'workspace; you can still use the AI coach for your own training.'),
           for (final (type, icon, title, body) in _options) ...[
@@ -227,6 +229,13 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
     }
   }
 
+  static Color _roleColor(String role) => switch (role) {
+        'manager' => FitCoachColors.info,
+        'trainer' => FitCoachColors.secondary,
+        'client' => FitCoachColors.primary,
+        _ => FitCoachColors.pending,
+      };
+
   String _describe(InvitationInfo i) {
     final role = roleLabel(i.role).toLowerCase();
     final trainer = i.trainerName == null ? '' : ' with ${i.trainerName}';
@@ -255,13 +264,10 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
-                );
+                return const PageSkeleton(rows: 3);
               }
               if (snapshot.hasError) {
-                return PlatformMessage(
+                return PlatformMessage(error: true, 
                   icon: Icons.cloud_off_outlined,
                   title: 'Could not load invitations',
                   body: snapshot.error.toString(),
@@ -297,15 +303,27 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
                         children: [
                           Row(
                             children: [
+                              InitialsAvatar(invitation.workspaceName, size: 36),
+                              const SizedBox(width: 10),
                               Expanded(
-                                child: Text(invitation.workspaceName,
-                                    style: Theme.of(context).textTheme.titleMedium),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(invitation.workspaceName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.titleMedium),
+                                    Text('Expires ${AppDate.date(invitation.expiresAt)}',
+                                        style: Theme.of(context).textTheme.bodySmall),
+                                  ],
+                                ),
                               ),
-                              StatusPill(roleLabel(invitation.role)),
+                              const SizedBox(width: 8),
+                              StatusBadge(roleLabel(invitation.role), color: _roleColor(invitation.role)),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(_describe(invitation)),
+                          const SizedBox(height: 10),
+                          Text(_describe(invitation), style: Theme.of(context).textTheme.bodyLarge),
                           const SizedBox(height: 14),
                           Row(
                             children: [
@@ -321,7 +339,6 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
                               Expanded(
                                 child: FcPrimaryButton(
                                   label: 'Accept',
-                                  icon: Icons.check,
                                   loading: _busyId == invitation.id,
                                   onPressed: _busyId == null
                                       ? () => _respond(invitation, true)

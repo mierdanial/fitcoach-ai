@@ -9,6 +9,7 @@ import '../platform_controller.dart';
 import '../scheduling_models.dart';
 import 'appointment_widgets.dart';
 import 'platform_ui.dart';
+import '../../ui/components.dart';
 
 /// App-bar bell with an unread badge. Checks for new notifications every
 /// minute while it is on screen, and whenever the inbox closes.
@@ -118,6 +119,60 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return shortDate(at);
   }
 
+  Color _tone(String kind) => switch (kind) {
+        'booking_confirmed' || 'booking_booked' => FitCoachColors.success,
+        'booking_declined' || 'change_declined' || 'booking_cancelled' || 'booking_withdrawn' || 'cancel_requested' =>
+          FitCoachColors.danger,
+        'booking_rescheduled' || 'reschedule_requested' || 'time_changed' => FitCoachColors.warning,
+        _ => FitCoachColors.primary,
+      };
+
+  Widget _tile(BuildContext context, NotificationInfo n) => InkWell(
+        onTap: () => _open(n),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: n.read ? FitCoachColors.surfaceMuted : FitCoachColors.tintOf(_tone(n.kind)),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(_icon(n.kind),
+                    size: 17, color: n.read ? FitCoachColors.textMuted : FitCoachColors.textOn(_tone(n.kind))),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(n.title,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: n.read ? FontWeight.w500 : FontWeight.w700,
+                            )),
+                    const SizedBox(height: 2),
+                    Text(n.body, style: Theme.of(context).textTheme.bodyMedium),
+                    const SizedBox(height: 4),
+                    Text(_ago(n.createdAt), style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              if (!n.read)
+                Container(
+                  key: Key('unread-${n.id}'),
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.only(top: 6, left: 8),
+                  decoration: const BoxDecoration(color: FitCoachColors.primary, shape: BoxShape.circle),
+                ),
+            ],
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => PlatformPage(
         title: 'Notifications',
@@ -128,10 +183,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+                return const PageSkeleton(rows: 3);
               }
               if (snapshot.hasError) {
-                return PlatformMessage(
+                return PlatformMessage(error: true, 
                   icon: Icons.cloud_off_outlined,
                   title: 'Could not load notifications',
                   body: '${snapshot.error}',
@@ -147,46 +202,32 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   body: 'Booking requests and changes to your sessions will appear here.',
                 );
               }
+              final today = DateUtils.dateOnly(DateTime.now());
+              final recent = [for (final n in items) if (!n.createdAt.toLocal().isBefore(today)) n];
+              final earlier = [for (final n in items) if (n.createdAt.toLocal().isBefore(today)) n];
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final n in items)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: FcCard(
-                        onTap: () => _open(n),
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  for (final (label, group) in [('Today', recent), ('Earlier', earlier)])
+                    if (group.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6, top: 4),
+                        child: Text(label, style: Theme.of(context).textTheme.labelMedium),
+                      ),
+                      FcCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Icon(_icon(n.kind), color: n.read ? FitCoachColors.textMuted : FitCoachColors.accent),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(n.title,
-                                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                            fontWeight: n.read ? FontWeight.w500 : FontWeight.w700,
-                                          )),
-                                  const SizedBox(height: 2),
-                                  Text(n.body),
-                                  const SizedBox(height: 4),
-                                  Text(_ago(n.createdAt), style: Theme.of(context).textTheme.bodySmall),
-                                ],
-                              ),
-                            ),
-                            if (!n.read)
-                              Container(
-                                key: Key('unread-${n.id}'),
-                                width: 9,
-                                height: 9,
-                                margin: const EdgeInsets.only(top: 6),
-                                decoration: const BoxDecoration(color: FitCoachColors.accent, shape: BoxShape.circle),
-                              ),
+                            for (final (i, n) in group.indexed) ...[
+                              if (i > 0) const Divider(),
+                              _tile(context, n),
+                            ],
                           ],
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 14),
+                    ],
                 ],
               );
             },

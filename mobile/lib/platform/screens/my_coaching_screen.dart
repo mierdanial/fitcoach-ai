@@ -7,6 +7,7 @@ import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
 import 'platform_ui.dart';
+import '../../ui/components.dart';
 
 /// Client view of their trainers, plus requesting a trainer by code.
 class MyCoachingScreen extends ConsumerStatefulWidget {
@@ -65,7 +66,7 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
       _code.clear();
       _message.clear();
       showMessage(
-          context, 'Request sent. Your trainer will approve it in FitCoach.');
+          context, 'Request sent. Your trainer will approve it in CoachRing.');
       _reload();
     }
   }
@@ -125,13 +126,10 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
-                );
+                return const PageSkeleton(rows: 3);
               }
               if (snapshot.hasError) {
-                return PlatformMessage(
+                return PlatformMessage(error: true, 
                   icon: Icons.cloud_off_outlined,
                   title: 'Could not load your coaching',
                   body: snapshot.error.toString(),
@@ -162,28 +160,29 @@ class _MyCoachingScreenState extends ConsumerState<MyCoachingScreen> {
                     FcCard(
                       child: Row(
                         children: [
-                          const FcIconTile(Icons.sports_gymnastics),
-                          const SizedBox(width: 14),
+                          InitialsAvatar(t.trainerName ?? t.workspaceName, size: 40),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(t.trainerName ?? 'Trainer to be assigned',
-                                    style:
-                                        Theme.of(context).textTheme.titleSmall),
-                                Text(t.workspaceName,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall),
+                                    style: Theme.of(context).textTheme.titleMedium),
                                 if (t.trainerEmail != null)
-                                  Text(t.trainerEmail!,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall),
+                                  Text(t.trainerEmail!, style: Theme.of(context).textTheme.bodyMedium),
+                                Text(t.workspaceName,
+                                    style: Theme.of(context).textTheme.bodySmall),
                               ],
                             ),
                           ),
-                          TextButton(
+                          const SizedBox(width: 8),
+                          OutlinedButton(
                             onPressed: () => _leave(t),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: FitCoachColors.dangerText,
+                              side: const BorderSide(color: FitCoachColors.dangerTint),
+                              visualDensity: VisualDensity.compact,
+                            ),
                             child: const Text('Leave'),
                           ),
                         ],

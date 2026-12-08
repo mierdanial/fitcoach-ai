@@ -143,7 +143,7 @@ async def require_firebase_user(
                 status_code=403,
                 detail=(
                     'Please verify your email '
-                    'before using FitCoach AI.'
+                    'before using CoachRing.'
                 ),
             )
 

@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../widgets/fc_card.dart';
-import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../platform_models.dart';
 import 'availability_screen.dart';
 import 'platform_ui.dart';
+import '../../ui/components.dart';
 
 /// Workspace details, the user's roles here, and the trainer's client code.
 class WorkspaceSettingsScreen extends ConsumerStatefulWidget {
@@ -42,10 +42,11 @@ class _WorkspaceSettingsScreenState extends ConsumerState<WorkspaceSettingsScree
     final isOwner = roles.any((m) => m.role == 'owner');
     final trainer = roles.where((m) => m.role == 'trainer').firstOrNull;
 
+    final pad = FcSpace.page(MediaQuery.sizeOf(context).width);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      padding: EdgeInsets.fromLTRB(pad, FcSpace.xl, pad, FcSpace.xxl),
       children: [
-        const FcHeading('Workspace'),
+        const PageIntro(description: 'Workspace details, availability and preferences.'),
         FcCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,7 +139,7 @@ class TrainerCodeCard extends StatelessWidget {
           children: [
             Text('Your client code', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 4),
-            Text('Clients enter this in FitCoach to request you as their trainer. '
+            Text('Clients enter this in CoachRing to request you as their trainer. '
                 'You approve each request.',
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),

@@ -10,6 +10,8 @@ import '../platform_models.dart';
 import '../scheduling_models.dart';
 import '../training_models.dart';
 import 'platform_ui.dart';
+import '../../ui/app_date.dart';
+import '../../ui/components.dart';
 
 (Color, String) _statusStyle(TrainingSessionInfo s) => switch (s.status) {
       'completed' => (FitCoachColors.success, 'Completed'),
@@ -25,6 +27,7 @@ class SessionTile extends StatelessWidget {
   final bool showClient;
   final bool showTrainer;
   final VoidCallback onTap;
+  final bool grouped;
 
   const SessionTile({
     super.key,
@@ -32,6 +35,7 @@ class SessionTile extends StatelessWidget {
     required this.onTap,
     this.showClient = true,
     this.showTrainer = false,
+    this.grouped = false,
   });
 
   @override
@@ -43,31 +47,68 @@ class SessionTile extends StatelessWidget {
         ? sessionTypes[s.sessionType] ?? s.sessionType
         : '${s.exerciseCount} exercise${s.exerciseCount == 1 ? '' : 's'} · ${s.setCount} sets'
             '${s.totalVolumeKg > 0 ? ' · ${s.totalVolumeKg.round()} kg volume' : ''}';
+    final row = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title.isEmpty ? (sessionTypes[s.sessionType] ?? 'Session') : title,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 2),
+              Text('${s.whenLabel} · $summary',
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        StatusBadge(label, color: color),
+      ],
+    );
+    if (grouped) {
+      return InkWell(
+        onTap: onTap,
+        child: Padding(padding: const EdgeInsets.fromLTRB(14, 10, 12, 10), child: row),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: FcCard(
-        onTap: onTap,
-        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title.isEmpty ? (sessionTypes[s.sessionType] ?? 'Session') : title,
-                      style: Theme.of(context).textTheme.titleSmall),
-                  Text(s.whenLabel, style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(height: 4),
-                  Text(summary, style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
-            ),
-            StatusPill(label, color: color),
-          ],
-        ),
-      ),
+      child: FcCard(onTap: onTap, padding: const EdgeInsets.fromLTRB(14, 10, 12, 10), child: row),
     );
   }
+}
+
+/// Session rows sharing one card.
+class SessionGroup extends StatelessWidget {
+  final String? title;
+  final List<SessionTile> tiles;
+
+  const SessionGroup({super.key, this.title, required this.tiles});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: FcCard(
+          padding: EdgeInsets.zero,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(FcRadius.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (title != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                    child: Text(title!, style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                for (final (i, t) in tiles.indexed) ...[
+                  if (i > 0 || title != null) const Divider(height: 1),
+                  t,
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 // =================================================================== trainer
@@ -190,35 +231,28 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
     }
   }
 
-  Widget _tile(String label, String value, IconData icon) => Expanded(
-        child: FcCard(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: FitCoachColors.accent, size: 20),
-              const SizedBox(height: 6),
-              Text(value, style: Theme.of(context).textTheme.headlineSmall),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) => FutureBuilder<_TrainingData>(
         future: _future,
         builder: (context, snapshot) {
           final children = <Widget>[
-            FcHeading('Training',
-                subtitle: widget.isTrainer ? 'Record what your clients did, set by set.' : 'Training activity across the gym.',
-                actionLabel: widget.isTrainer ? 'New session' : null,
-                onAction: widget.isTrainer ? () => _create() : null),
+            PageIntro(
+              description:
+                  widget.isTrainer ? 'Record what your clients did, set by set.' : 'Training activity across the gym.',
+              actions: [
+                if (widget.isTrainer)
+                  FilledButton.icon(
+                    onPressed: () => _create(),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('New session'),
+                  ),
+              ],
+            ),
           ];
           if (snapshot.connectionState != ConnectionState.done) {
-            children.add(const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())));
+            children.add(const PageSkeleton(rows: 3));
           } else if (snapshot.hasError) {
-            children.add(PlatformMessage(
+            children.add(PlatformMessage(error: true, 
               icon: Icons.cloud_off_outlined,
               title: 'Could not load training',
               body: '${snapshot.error}',
@@ -228,46 +262,53 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
           } else {
             final d = snapshot.data!;
             final sum = d.summary;
-            children.add(Row(children: [
-              _tile('Completed', '${sum.completed}', Icons.check_circle_outline),
-              const SizedBox(width: 10),
-              _tile('Drafts', '${sum.drafts}', Icons.edit_note),
-              const SizedBox(width: 10),
-              _tile('Attendance', sum.attendanceRate == null ? '–' : '${(sum.attendanceRate! * 100).round()}%',
-                  Icons.how_to_reg_outlined),
+            children.add(StatGrid(maxColumns: 3, children: [
+              StatCard(label: 'Completed', value: '${sum.completed}', icon: Icons.check_circle_outline),
+              StatCard(label: 'Drafts', value: '${sum.drafts}', icon: Icons.edit_note),
+              StatCard(
+                  label: 'Attendance',
+                  value: sum.attendanceRate == null ? '–' : '${(sum.attendanceRate! * 100).round()}%',
+                  icon: Icons.how_to_reg_outlined),
             ]));
             if (sum.toRecord.isNotEmpty && widget.isTrainer) {
               children.add(const SizedBox(height: 16));
-              children.add(FcHeading('Sessions to record (${sum.toRecord.length})',
-                  subtitle: 'Past appointments without a training record'));
-              for (final a in sum.toRecord) {
-                children.add(Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: FcCard(
-                    padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(a.clientName, style: Theme.of(context).textTheme.titleSmall),
-                              Text('${shortDate(a.localStart)}, ${hhmm(a.localStart)} · ${durationLabel(a.durationMinutes)}',
-                                  style: Theme.of(context).textTheme.bodySmall),
-                            ],
-                          ),
+              children.add(SectionCard(
+                title: 'Sessions to record (${sum.toRecord.length})',
+                subtitle: 'Past appointments without a training record',
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (final (i, a) in sum.toRecord.indexed) ...[
+                      if (i > 0) const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(a.clientName, style: Theme.of(context).textTheme.titleSmall),
+                                  Text(
+                                      '${shortDate(a.localStart)}, ${hhmm(a.localStart)} · ${durationLabel(a.durationMinutes)}',
+                                      style: Theme.of(context).textTheme.bodySmall),
+                                ],
+                              ),
+                            ),
+                            OutlinedButton(
+                                onPressed: () => _create(appointmentId: a.appointmentId), child: const Text('Record')),
+                          ],
                         ),
-                        TextButton(onPressed: () => _create(appointmentId: a.appointmentId), child: const Text('Record')),
-                      ],
-                    ),
-                  ),
-                ));
-              }
+                      ),
+                    ],
+                  ],
+                ),
+              ));
             }
             if (widget.isAdmin && sum.byTrainer.isNotEmpty) {
               children.add(const SizedBox(height: 16));
-              children.add(const FcHeading('By trainer'));
-              children.add(FcCard(
+              children.add(SectionCard(
+                title: 'By trainer',
                 child: Column(children: [
                   for (final r in sum.byTrainer)
                     _countRow(r['name'].toString(), r['completed'] as int, r['missed'] as int),
@@ -276,8 +317,8 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
             }
             if (sum.byClient.isNotEmpty) {
               children.add(const SizedBox(height: 16));
-              children.add(const FcHeading('By client'));
-              children.add(FcCard(
+              children.add(SectionCard(
+                title: 'By client',
                 child: Column(children: [
                   for (final r in sum.byClient.take(10))
                     _countRow(r['name'].toString(), r['completed'] as int, r['missed'] as int),
@@ -285,7 +326,8 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
               ));
             }
             children.add(const SizedBox(height: 16));
-            children.add(const FcHeading('Sessions'));
+            children.add(Text('Sessions', style: Theme.of(context).textTheme.titleLarge));
+            children.add(const SizedBox(height: 8));
             children.add(Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -298,7 +340,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
                       key: const Key('client-filter'),
                       initialValue: _clientFilter,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Client', isDense: true),
+                      decoration: const InputDecoration(hintText: 'Client'),
                       items: [
                         const DropdownMenuItem<String?>(value: null, child: Text('All clients')),
                         for (final c in _clients) DropdownMenuItem<String?>(value: c.memberId, child: Text(c.displayName)),
@@ -316,7 +358,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
                       key: const Key('trainer-filter'),
                       initialValue: _trainerFilter,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Trainer', isDense: true),
+                      decoration: const InputDecoration(hintText: 'Trainer'),
                       items: [
                         const DropdownMenuItem<String?>(value: null, child: Text('All trainers')),
                         for (final t in _trainers) DropdownMenuItem<String?>(value: t.memberId, child: Text(t.displayName)),
@@ -330,7 +372,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
                 OutlinedButton.icon(
                   onPressed: _pickRange,
                   icon: const Icon(Icons.date_range, size: 18),
-                  label: Text(_range == null ? 'Any date' : '${shortDate(_range!.start)} – ${shortDate(_range!.end)}'),
+                  label: Text(_range == null ? 'Any date' : AppDate.range(_range!.start, _range!.end)),
                 ),
                 if (_range != null)
                   IconButton(
@@ -345,24 +387,27 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
             ));
             children.add(const SizedBox(height: 10));
             if (d.sessions.isEmpty) {
-              children.add(const PlatformMessage(
+              children.add(PlatformMessage(
                 icon: Icons.fitness_center,
                 title: 'No sessions yet',
-                body: 'Record a session from a past appointment, or tap New session.',
+                body: widget.isTrainer
+                    ? 'Record a session from a past appointment, or tap New session.'
+                    : 'Sessions your trainers record will appear here.',
               ));
             }
             final drafts = d.sessions.where((s) => s.isDraft).toList();
             final done = d.sessions.where((s) => !s.isDraft).toList();
             if (drafts.isNotEmpty) {
-              children.add(Text('Drafts', style: Theme.of(context).textTheme.labelLarge));
-              children.add(const SizedBox(height: 6));
-              children.addAll(drafts.map((s) => SessionTile(session: s, showTrainer: widget.isAdmin, onTap: () => _openSession(s))));
-              children.add(const SizedBox(height: 8));
+              children.add(SessionGroup(title: 'Drafts', tiles: [
+                for (final s in drafts)
+                  SessionTile(session: s, showTrainer: widget.isAdmin, grouped: true, onTap: () => _openSession(s)),
+              ]));
             }
             if (done.isNotEmpty) {
-              children.add(Text('History', style: Theme.of(context).textTheme.labelLarge));
-              children.add(const SizedBox(height: 6));
-              children.addAll(done.map((s) => SessionTile(session: s, showTrainer: widget.isAdmin, onTap: () => _openSession(s))));
+              children.add(SessionGroup(title: 'History', tiles: [
+                for (final s in done)
+                  SessionTile(session: s, showTrainer: widget.isAdmin, grouped: true, onTap: () => _openSession(s)),
+              ]));
             }
           }
           return RefreshIndicator(
@@ -370,7 +415,11 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
               _reload();
               await _future.then((_) {}, onError: (_) {});
             },
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: children),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(FcSpace.page(MediaQuery.sizeOf(context).width), FcSpace.xl,
+                  FcSpace.page(MediaQuery.sizeOf(context).width), FcSpace.xxl),
+              children: children,
+            ),
           );
         },
       );
@@ -649,10 +698,10 @@ class _SessionEditorScreenState extends ConsumerState<SessionEditorScreen> {
     if (s == null) {
       return PlatformPage(title: 'Training session', showBack: true, children: [
         if (_error != null)
-          PlatformMessage(icon: Icons.cloud_off_outlined, title: 'Could not open the session', body: '$_error',
+          PlatformMessage(error: true, icon: Icons.cloud_off_outlined, title: 'Could not open the session', body: '$_error',
               actionLabel: 'Try again', onAction: _load)
         else
-          const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+          const PageSkeleton(rows: 3),
       ]);
     }
     final editable = s.canEdit && (s.isDraft || s.status == 'completed');
@@ -1273,7 +1322,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
             showBack: true,
             children: [
               if (snapshot.hasError)
-                PlatformMessage(
+                PlatformMessage(error: true, 
                   icon: Icons.cloud_off_outlined,
                   title: 'Could not open the session',
                   body: '${snapshot.error}',
@@ -1283,7 +1332,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                   }),
                 )
               else if (s == null)
-                const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+                const PageSkeleton(rows: 3)
               else
                 ...SessionSummary.build(context, s),
             ],
@@ -1294,16 +1343,27 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
 
 class SessionSummary {
   static List<Widget> build(BuildContext context, TrainingSessionInfo s) {
+    final theme = Theme.of(context).textTheme;
     final (color, label) = _statusStyle(s);
-    Widget block(String title, String text, {IconData icon = Icons.notes}) => Padding(
+    Widget fact(String name, String value) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: theme.labelSmall?.copyWith(color: FitCoachColors.textMuted)),
+              const SizedBox(height: 2),
+              Text(value, style: theme.bodyLarge?.copyWith(fontWeight: FontWeight.w600, color: FitCoachColors.textPrimary)),
+            ],
+          ),
+        );
+    Widget block(String title, String text, {Widget? badge}) => Padding(
           padding: const EdgeInsets.only(top: 12),
           child: FcCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [Icon(icon, size: 18, color: FitCoachColors.textMuted), const SizedBox(width: 8), Text(title, style: Theme.of(context).textTheme.titleSmall)]),
+                Row(children: [Expanded(child: Text(title, style: theme.titleSmall)), if (badge != null) badge]),
                 const SizedBox(height: 6),
-                Text(text),
+                Text(text, style: theme.bodyLarge),
               ],
             ),
           ),
@@ -1314,19 +1374,32 @@ class SessionSummary {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Text('${hhmm(s.localStart)}–${hhmm(s.localEnd)} · ${durationLabel(s.durationMinutes)}', style: Theme.of(context).textTheme.titleMedium)),
+                Expanded(child: Text(s.clientName, style: theme.titleLarge?.copyWith(fontSize: 18))),
+                const SizedBox(width: 8),
                 StatusPill(label, color: color),
               ],
             ),
-            const SizedBox(height: 6),
-            Text('${s.clientName} with ${s.trainerName}'),
-            Text('${sessionTypes[s.sessionType] ?? s.sessionType} · ${attendanceLabel(s.attendance)}', style: Theme.of(context).textTheme.bodySmall),
-            if (s.totalVolumeKg > 0) Text('Total volume ${s.totalVolumeKg.round()} kg', style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 2),
+            Text('with ${s.trainerName} · ${sessionTypes[s.sessionType] ?? s.sessionType}', style: theme.bodyMedium),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider()),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                fact('Time', '${hhmm(s.localStart)}–${hhmm(s.localEnd)}'),
+                fact('Duration', durationLabel(s.durationMinutes)),
+                fact('Attendance', attendanceLabel(s.attendance)),
+              ],
+            ),
+            if (s.totalVolumeKg > 0) ...[
+              const SizedBox(height: 10),
+              Text('Total volume ${s.totalVolumeKg.round()} kg', style: theme.bodySmall),
+            ],
           ],
         ),
       ),
-      if (s.trainerFeedback.isNotEmpty) block('Trainer feedback', s.trainerFeedback, icon: Icons.chat_bubble_outline),
+      if (s.trainerFeedback.isNotEmpty) block('Trainer feedback', s.trainerFeedback),
       const SizedBox(height: 16),
       FcHeading('Exercises (${s.exercises.length})'),
       if (s.exercises.isEmpty) const Text('No exercises recorded.'),
@@ -1335,28 +1408,34 @@ class SessionSummary {
           padding: const EdgeInsets.only(bottom: 8),
           child: FcCard(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(e.exerciseName, style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 6),
-                for (var i = 0; i < e.sets.length; i++)
+                Text(e.exerciseName, style: theme.titleSmall),
+                const SizedBox(height: 4),
+                for (var i = 0; i < e.sets.length; i++) ...[
+                  if (i > 0) const Divider(),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
-                        SizedBox(width: 56, child: Text('Set ${i + 1}', style: Theme.of(context).textTheme.bodySmall)),
-                        Text(formatSet(e.sets[i])),
+                        Expanded(child: Text('Set ${i + 1}', style: theme.bodyMedium)),
+                        Text(formatSet(e.sets[i]),
+                            style: theme.bodyLarge?.copyWith(fontWeight: FontWeight.w600, color: FitCoachColors.textPrimary)),
                       ],
                     ),
                   ),
-                if (e.restSeconds != null) Text('Rest ${formatDuration(e.restSeconds!)}', style: Theme.of(context).textTheme.bodySmall),
-                if (e.notes.isNotEmpty) Text(e.notes, style: Theme.of(context).textTheme.bodySmall),
+                ],
+                if (e.restSeconds != null || e.notes.isNotEmpty) const SizedBox(height: 4),
+                if (e.restSeconds != null) Text('Rest ${formatDuration(e.restSeconds!)}', style: theme.bodySmall),
+                if (e.notes.isNotEmpty) Text(e.notes, style: theme.bodySmall),
               ],
             ),
           ),
         ),
       if (s.notes.isNotEmpty) block('Session notes', s.notes),
-      if ((s.privateNotes ?? '').isNotEmpty) block('Private notes', s.privateNotes!, icon: Icons.lock_outline),
+      if ((s.privateNotes ?? '').isNotEmpty)
+        block('Private notes', s.privateNotes!,
+            badge: const StatusBadge('Trainer only', color: FitCoachColors.textMuted, icon: Icons.lock_outline)),
     ];
   }
 }
@@ -1392,10 +1471,10 @@ class _MyTrainingScreenState extends ConsumerState<MyTrainingScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+                return const PageSkeleton(rows: 3);
               }
               if (snapshot.hasError) {
-                return PlatformMessage(icon: Icons.cloud_off_outlined, title: 'Could not load your training', body: '${snapshot.error}');
+                return PlatformMessage(error: true, icon: Icons.cloud_off_outlined, title: 'Could not load your training', body: '${snapshot.error}');
               }
               final (c, sessions) = snapshot.data!;
               final max = c.weeklyCounts.fold<int>(1, (m, v) => v > m ? v : m);

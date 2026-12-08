@@ -27,7 +27,7 @@ class FirestoreService {
 
     if (user == null) {
       throw Exception(
-        'You must be signed in to use FitCoach AI.',
+        'You must be signed in to use CoachRing.',
       );
     }
 

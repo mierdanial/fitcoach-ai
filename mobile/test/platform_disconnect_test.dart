@@ -21,7 +21,7 @@ Map<String, dynamic> clientRow(String id, String name, {String? trainer}) => {
     };
 
 Future<void> openClients(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(NavigationDestination, 'Clients'));
+  await openNav(tester, 'Clients');
   await tester.pumpAndSettle();
 }
 

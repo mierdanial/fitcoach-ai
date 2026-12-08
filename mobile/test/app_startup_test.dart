@@ -15,7 +15,7 @@ Widget startup({
   bool reportReady = true,
 }) =>
     MaterialApp(
-      theme: FitCoachTheme.dark,
+      theme: FitCoachTheme.light,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
         child: child!,
@@ -211,7 +211,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('FitCoach couldn’t start. Please try again.'),
+      find.text('CoachRing couldn’t start. Please try again.'),
       findsOneWidget,
     );
     expect(find.text('App ready'), findsNothing);
@@ -287,14 +287,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
-        theme: FitCoachTheme.dark,
+        theme: FitCoachTheme.light,
         builder: (context, child) => MediaQuery(
           data:
               MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
           child: child!,
         ),
         home: StartupScreen(
-          status: 'FitCoach couldn’t start. Please try again.',
+          status: 'CoachRing couldn’t start. Please try again.',
           onRetry: () {},
         ),
       ),

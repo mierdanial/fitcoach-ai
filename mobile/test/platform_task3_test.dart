@@ -34,7 +34,7 @@ Map<String, dynamic> clientJson(String id, String name, {String? trainerId, Stri
     };
 
 Future<void> openClients(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(NavigationDestination, 'Clients'));
+  await openNav(tester, 'Clients');
   await tester.pumpAndSettle();
 }
 
@@ -73,7 +73,7 @@ void main() {
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(find.text('Requests waiting for approval (1)'), findsNothing);
-    expect(find.text('1 clients'), findsOneWidget);
+    expect(find.text('1 client'), findsOneWidget);
     expect(find.text('Dina Client'), findsOneWidget);
     expect(server.requests, contains('POST /workspaces/w1/connection-requests/r1/approve'));
     expect(tester.takeException(), isNull);
@@ -101,7 +101,7 @@ void main() {
 
     await pumpPlatform(tester, server, const RoleGate());
     await openClients(tester);
-    expect(find.text('1 clients · 1 without a trainer'), findsOneWidget);
+    expect(find.text('1 client · 1 without a trainer'), findsOneWidget);
     expect(find.text('No trainer yet'), findsOneWidget);
 
     await tester.tap(find.text('Wan Walkin'));

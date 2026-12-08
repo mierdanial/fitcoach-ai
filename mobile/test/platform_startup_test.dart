@@ -12,15 +12,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fixtures.dart';
 import 'support/platform_fake.dart';
+import 'package:fitcoach_ai/ui/tutorial.dart';
 
 Future<void> pumpBehindCover(WidgetTester tester, FakePlatformServer server) async {
   await tester.pumpWidget(ProviderScope(
     overrides: [
       platformApiProvider.overrideWithValue(server.api()),
       fitCoachProvider.overrideWith(() => TestCoachController(populatedState())),
+      tutorialStoreProvider.overrideWithValue(MemoryTutorialStore(seenAll: true)),
     ],
     child: MaterialApp(
-      theme: FitCoachTheme.dark,
+      theme: FitCoachTheme.light,
       home: AppStartup(initialize: () async {}, child: const RoleGate()),
     ),
   ));
@@ -34,7 +36,7 @@ void main() {
   setUpAll(initialiseTestFirebase);
 
   final cases = <String, (Map<String, dynamic>, String)>{
-    'new user': (meJson(), 'How will you use FitCoach?'),
+    'new user': (meJson(), 'How will you use CoachRing?'),
     'trainer without workspace':
         (meJson(accountType: 'personal_trainer', home: 'create_workspace'), 'Set up your coaching business'),
     'staff awaiting invite': (meJson(accountType: 'gym_staff', home: 'awaiting_invite'), 'Join your gym'),

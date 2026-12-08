@@ -97,96 +97,80 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) => AuthFrame(
         title: 'Create account',
+        subtitle: 'Train with your AI coach, join a gym or run your coaching business.',
+        onBack: _loading ? null : () => Navigator.pop(context),
+        footer: AuthFooterLink(
+          prompt: 'Already have an account?',
+          action: 'Sign in',
+          onPressed: _loading ? null : () => Navigator.pop(context),
+        ),
         child: Form(
           key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Center(child: FcBrandMark(size: 72)),
-              const SizedBox(height: 24),
-              Text(
-                'Your journey starts here.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Make room for a stronger you.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 28),
-              FcCard(
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _emailController,
-                      enabled: !_loading,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                      validator: (value) =>
-                          value == null || !value.contains('@')
-                              ? 'Enter a valid email.'
-                              : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      enabled: !_loading,
-                      obscureText: _hidePassword,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          tooltip:
-                              _hidePassword ? 'Show password' : 'Hide password',
-                          onPressed: _loading
-                              ? null
-                              : () => setState(
-                                  () => _hidePassword = !_hidePassword),
-                          icon: Icon(
-                            _hidePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
+          child: FcCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthField(
+                  label: 'Email address',
+                  child: TextFormField(
+                    controller: _emailController,
+                    enabled: !_loading,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: const InputDecoration(hintText: 'you@example.com'),
+                    validator: (value) =>
+                        value == null || !value.contains('@') ? 'Enter a valid email.' : null,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                AuthField(
+                  label: 'Password',
+                  child: TextFormField(
+                    controller: _passwordController,
+                    enabled: !_loading,
+                    obscureText: _hidePassword,
+                    autofillHints: const [AutofillHints.newPassword],
+                    decoration: InputDecoration(
+                      hintText: 'At least 6 characters',
+                      suffixIcon: IconButton(
+                        tooltip: _hidePassword ? 'Show password' : 'Hide password',
+                          iconSize: 18,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                        onPressed:
+                            _loading ? null : () => setState(() => _hidePassword = !_hidePassword),
+                        icon: Icon(
+                          _hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                         ),
                       ),
-                      validator: (value) => value == null || value.isEmpty
-                          ? 'Enter a password.'
-                          : value.length < 6
-                              ? 'Password must be at least 6 characters.'
-                              : null,
                     ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _confirmPasswordController,
-                      enabled: !_loading,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Confirm password',
-                        prefixIcon: Icon(Icons.lock_outline),
-                      ),
-                      validator: (value) => value != _passwordController.text
-                          ? 'Passwords do not match.'
-                          : null,
-                    ),
-                    const SizedBox(height: 24),
-                    FcPrimaryButton(
-                      label: _loading ? 'Creating account…' : 'Create account',
-                      loading: _loading,
-                      onPressed: _register,
-                    ),
-                  ],
+                    validator: (value) => value == null || value.isEmpty
+                        ? 'Enter a password.'
+                        : value.length < 6
+                            ? 'Password must be at least 6 characters.'
+                            : null,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: _loading ? null : () => Navigator.pop(context),
-                child: const Text('Already have an account? Sign in'),
-              ),
-            ],
+                const SizedBox(height: 12),
+                AuthField(
+                  label: 'Confirm password',
+                  child: TextFormField(
+                    controller: _confirmPasswordController,
+                    enabled: !_loading,
+                    obscureText: true,
+                    decoration: const InputDecoration(hintText: 'Re-enter password'),
+                    validator: (value) =>
+                        value != _passwordController.text ? 'Passwords do not match.' : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FcPrimaryButton(
+                  label: _loading ? 'Creating account…' : 'Create account',
+                  loading: _loading,
+                  onPressed: _register,
+                ),
+              ],
+            ),
           ),
         ),
       );

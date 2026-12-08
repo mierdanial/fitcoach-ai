@@ -7,6 +7,7 @@ import '../../widgets/fc_ui.dart';
 import '../platform_controller.dart';
 import '../scheduling_models.dart';
 import 'platform_ui.dart';
+import '../../ui/components.dart';
 
 /// Pick a date, then one of the trainer's free start times. Only times the
 /// server says are free are offered; the server checks again on booking.
@@ -58,10 +59,10 @@ class _SlotPickerState extends ConsumerState<SlotPicker> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+            return const PageSkeleton(rows: 3);
           }
           if (snapshot.hasError) {
-            return PlatformMessage(
+            return PlatformMessage(error: true, 
               icon: Icons.cloud_off_outlined,
               title: 'Could not load free times',
               body: '${snapshot.error}',
@@ -84,13 +85,19 @@ class _SlotPickerState extends ConsumerState<SlotPicker> {
           }
           final days = byDay.keys.toList()..sort();
           final day = _day != null && byDay.containsKey(_day) ? _day! : days.first;
+          final theme = Theme.of(context).textTheme;
+          final periods = <(String, List<SlotInfo>)>[
+            ('Morning', [for (final s in byDay[day]!) if (s.localStart.hour < 12) s]),
+            ('Afternoon', [for (final s in byDay[day]!) if (s.localStart.hour >= 12 && s.localStart.hour < 17) s]),
+            ('Evening', [for (final s in byDay[day]!) if (s.localStart.hour >= 17) s]),
+          ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(longDate(day), style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 8),
+              Text(longDate(day), style: theme.titleSmall),
+              const SizedBox(height: 10),
               SizedBox(
-                height: 64,
+                height: 62,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: days.length,
@@ -98,43 +105,63 @@ class _SlotPickerState extends ConsumerState<SlotPicker> {
                   itemBuilder: (context, i) {
                     final d = days[i];
                     final selected = d == day;
-                    return ChoiceChip(
-                      key: Key('day-${isoDate(d)}'),
-                      selected: selected,
-                      onSelected: (_) => setState(() {
-                        _day = d;
-                        _slot = null;
-                        widget.onSelected(null);
-                      }),
-                      label: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(weekdayShort[d.weekday - 1]),
-                          Text('${d.day} ${monthNames[d.month - 1].substring(0, 3)}',
-                              style: const TextStyle(fontWeight: FontWeight.w600)),
-                        ],
+                    final fg = selected ? Colors.white : FitCoachColors.textPrimary;
+                    return Material(
+                      color: selected ? FitCoachColors.primary : FitCoachColors.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(FcRadius.md),
+                        side: BorderSide(color: selected ? FitCoachColors.primary : FitCoachColors.border),
+                      ),
+                      child: InkWell(
+                        key: Key('day-${isoDate(d)}'),
+                        borderRadius: BorderRadius.circular(FcRadius.md),
+                        onTap: () => setState(() {
+                          _day = d;
+                          _slot = null;
+                          widget.onSelected(null);
+                        }),
+                        child: SizedBox(
+                          width: 54,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(weekdayShort[d.weekday - 1],
+                                  style: theme.labelSmall?.copyWith(color: selected ? Colors.white70 : FitCoachColors.textMuted)),
+                              const SizedBox(height: 2),
+                              Text('${d.day}', style: theme.titleMedium?.copyWith(color: fg)),
+                              Text(monthNames[d.month - 1].substring(0, 3),
+                                  style: theme.labelSmall?.copyWith(color: selected ? Colors.white70 : FitCoachColors.textMuted, fontSize: 10)),
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final s in byDay[day]!)
-                    ChoiceChip(
-                      key: Key('slot-${hhmm(s.localStart)}'),
-                      label: Text(hhmm(s.localStart)),
-                      selected: _slot == s,
-                      onSelected: (_) {
-                        setState(() => _slot = s);
-                        widget.onSelected(s);
-                      },
-                    ),
+              for (final (label, list) in periods)
+                if (list.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(label, style: theme.labelMedium),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final s in list)
+                        ChoiceChip(
+                          key: Key('slot-${hhmm(s.localStart)}'),
+                          showCheckmark: false,
+                          label: Text(hhmm(s.localStart)),
+                          selected: _slot == s,
+                          onSelected: (_) {
+                            setState(() => _slot = s);
+                            widget.onSelected(s);
+                          },
+                        ),
+                    ],
+                  ),
                 ],
-              ),
             ],
           );
         },
@@ -227,16 +254,24 @@ class _AppointmentSheetState extends ConsumerState<AppointmentSheet> {
     final api = ref.read(platformApiProvider);
     final a = _a;
     final started = !a.localStart.isAfter(DateTime.now());
-    Widget button(String label, VoidCallback onTap, {bool primary = false}) => primary
-        ? FcPrimaryButton(label: label, icon: Icons.check, loading: _busy, onPressed: _busy ? null : onTap)
-        : OutlinedButton(onPressed: _busy ? null : onTap, child: Text(label));
+    Widget button(String label, VoidCallback onTap, {bool primary = false, bool danger = false}) => primary
+        ? FcPrimaryButton(label: label, loading: _busy, onPressed: _busy ? null : onTap)
+        : OutlinedButton(
+            onPressed: _busy ? null : onTap,
+            style: danger
+                ? OutlinedButton.styleFrom(
+                    foregroundColor: FitCoachColors.dangerText,
+                    backgroundColor: FitCoachColors.dangerTint,
+                    side: BorderSide(color: FitCoachColors.danger.withValues(alpha: 0.3)))
+                : null,
+            child: Text(label));
 
     if (a.canManage) {
       return [
         if (a.status == 'pending') ...[
           button('Approve', () => _run(() => api.appointmentAction(a.workspaceId, a.id, 'approve'), 'Session confirmed.'),
               primary: true),
-          button('Decline', () => _action('reject', 'Decline this request?', 'Reason (shown to the client)', 'Request declined.')),
+          button('Decline', danger: true, () => _action('reject', 'Decline this request?', 'Reason (shown to the client)', 'Request declined.')),
         ],
         if (a.status == 'confirmed' && a.changeRequest != null) ...[
           button(a.changeRequest == 'cancel' ? 'Accept cancellation' : 'Accept new time',
@@ -248,7 +283,7 @@ class _AppointmentSheetState extends ConsumerState<AppointmentSheet> {
           button('Mark as done', () => _run(() => api.appointmentAction(a.workspaceId, a.id, 'complete'), 'Marked as done.'),
               primary: a.changeRequest == null),
         if (a.isActive && !started) button('Reschedule', _reschedule),
-        if (a.isActive) button('Cancel session', () => _action('cancel', 'Cancel this session?', 'Reason (shown to the client)', 'Session cancelled.')),
+        if (a.isActive) button('Cancel session', danger: true, () => _action('cancel', 'Cancel this session?', 'Reason (shown to the client)', 'Session cancelled.')),
         button(a.trainerNotes?.isNotEmpty == true ? 'Edit notes' : 'Add notes', () async {
           final notes = await _askText('Session notes', 'Only you and gym staff can see these', initial: a.trainerNotes ?? '', max: 2000);
           if (notes == null || !mounted) return;
@@ -274,7 +309,19 @@ class _AppointmentSheetState extends ConsumerState<AppointmentSheet> {
   @override
   Widget build(BuildContext context) {
     final a = _a;
+    final theme = Theme.of(context).textTheme;
     final (label, color) = statusStyle(a);
+    final staff = a.canManage;
+    final name = staff ? a.clientName : a.trainerName;
+    final email = staff ? a.clientEmail : (a.trainerEmail.isEmpty ? null : a.trainerEmail);
+    final actions = _actions();
+    final cells = <(String, String)>[
+      staff ? ('Trainer', a.trainerName) : ('Where', a.workspaceName),
+      ('Date', shortDate(a.localStart)),
+      ('Time', a.timeLabel),
+      ('Duration', durationLabel(a.durationMinutes)),
+      if (staff) ('Where', a.workspaceName),
+    ];
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -286,73 +333,89 @@ class _AppointmentSheetState extends ConsumerState<AppointmentSheet> {
         maxChildSize: 0.95,
         builder: (context, controller) => ListView(
           controller: controller,
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Text(longDate(a.localStart), style: Theme.of(context).textTheme.titleLarge)),
-                StatusPill(label, color: color),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: theme.titleLarge),
+                      if (email != null && email.isNotEmpty) Text(email, style: theme.bodySmall),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                StatusBadge(label, color: color),
               ],
             ),
-            const SizedBox(height: 4),
-            Text('${a.timeLabel} · ${durationLabel(a.durationMinutes)}',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(color: FitCoachColors.highlight)),
             const SizedBox(height: 12),
-            if (a.canManage && a.conflict != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: FitCoachColors.warning.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: FitCoachColors.warning.withValues(alpha: 0.5)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.warning_amber_rounded, color: FitCoachColors.warning),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text('Conflict: ${conflictLabel(a.conflict!)}. Reschedule or cancel it.')),
-                  ],
+            if (staff && a.conflict != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: NoticeBanner(
+                  icon: Icons.warning_amber_rounded,
+                  color: FitCoachColors.warning,
+                  title: 'Conflict: ${conflictLabel(a.conflict!)}. Reschedule or cancel it.',
                 ),
               ),
-            _row(Icons.sports_gymnastics, 'Trainer',
-                a.trainerEmail.isEmpty ? a.trainerName : '${a.trainerName}\n${a.trainerEmail}'),
-            _row(Icons.person_outline, 'Client',
-                a.clientEmail == null ? a.clientName : '${a.clientName}\n${a.clientEmail}'),
-            _row(Icons.store_mall_directory_outlined, 'Where', a.workspaceName),
-            if (a.changeRequest == 'reschedule' && a.requestedLocalStart != null)
-              _row(Icons.update, 'Requested time',
-                  '${shortDate(a.requestedLocalStart!)}, ${hhmm(a.requestedLocalStart!)}–${hhmm(a.requestedLocalEnd!)}'),
-            if (a.changeReason.isNotEmpty && a.changeRequest != null) _row(Icons.chat_bubble_outline, 'Reason', a.changeReason),
-            if (a.clientNote.isNotEmpty) _row(Icons.notes, 'Client note', a.clientNote),
-            if (a.canManage && (a.trainerNotes ?? '').isNotEmpty) _row(Icons.lock_outline, 'Trainer notes', a.trainerNotes!),
-            if (a.updatedAt != null) _row(Icons.history, 'Last updated', '${shortDate(a.updatedAt!)} ${hhmm(a.updatedAt!)}'),
-            const SizedBox(height: 16),
-            ...[for (final w in _actions()) Padding(padding: const EdgeInsets.only(bottom: 8), child: w)],
-            if (a.history.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const FcHeading('History'),
-              FcCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              decoration: BoxDecoration(
+                color: FitCoachColors.background,
+                borderRadius: BorderRadius.circular(FcRadius.md),
+                border: Border.all(color: FitCoachColors.border),
+              ),
+              child: LayoutBuilder(
+                builder: (context, c) => Wrap(
                   children: [
-                    for (final e in a.history)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(e.label),
-                            Text(
-                              '${shortDate(e.at)} ${hhmm(e.at)}${e.note.isEmpty ? '' : ' · "${e.note}"'}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
+                    for (final (k, v) in cells)
+                      SizedBox(
+                        width: c.maxWidth / 2,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 8, right: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(k, style: theme.bodySmall),
+                              Text(v, style: theme.titleSmall),
+                            ],
+                          ),
                         ),
                       ),
                   ],
                 ),
               ),
+            ),
+            if (a.changeRequest == 'reschedule' && a.requestedLocalStart != null)
+              _block('Requested time',
+                  '${shortDate(a.requestedLocalStart!)}, ${hhmm(a.requestedLocalStart!)}–${hhmm(a.requestedLocalEnd!)}'),
+            if (a.changeReason.isNotEmpty && a.changeRequest != null) _block('Reason', a.changeReason),
+            if (a.clientNote.isNotEmpty) _block('Client note', a.clientNote),
+            if (staff && (a.trainerNotes ?? '').isNotEmpty) _block('Trainer notes', a.trainerNotes!, icon: Icons.lock_outline),
+            if (a.history.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('History', style: theme.labelMedium),
+              const SizedBox(height: 4),
+              for (final e in a.history)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.label, style: theme.bodyLarge),
+                      Text('${shortDate(e.at)} ${hhmm(e.at)}${e.note.isEmpty ? '' : ' · "${e.note}"'}',
+                          style: theme.bodySmall),
+                    ],
+                  ),
+                ),
+            ] else if (a.updatedAt != null)
+              _block('Last updated', '${shortDate(a.updatedAt!)} ${hhmm(a.updatedAt!)}'),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              for (final w in actions) Padding(padding: const EdgeInsets.only(bottom: 8), child: w),
             ],
           ],
         ),
@@ -360,15 +423,22 @@ class _AppointmentSheetState extends ConsumerState<AppointmentSheet> {
     );
   }
 
-  Widget _row(IconData icon, String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
+  Widget _block(String label, String value, {IconData? icon}) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: FitCoachColors.textMuted),
-            const SizedBox(width: 10),
-            SizedBox(width: 110, child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
-            Expanded(child: Text(value)),
+            Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 13, color: FitCoachColors.textMuted),
+                  const SizedBox(width: 4),
+                ],
+                Text(label, style: Theme.of(context).textTheme.labelMedium),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(value, style: Theme.of(context).textTheme.bodyLarge),
           ],
         ),
       );
@@ -413,13 +483,16 @@ class _RescheduleSheetState extends State<_RescheduleSheet> {
       );
 }
 
-/// Compact appointment row used in calendars and lists.
+/// Compact appointment row used in calendars and lists: a status-coloured
+/// edge, who and when, and the status badge. Inside an [AppointmentGroup]
+/// rows share one card; on their own each row is its own card.
 class AppointmentTile extends StatelessWidget {
   final AppointmentInfo appointment;
   final bool showTrainer;
   final bool showClient;
   final bool showDate;
   final VoidCallback onTap;
+  final bool grouped;
 
   const AppointmentTile({
     super.key,
@@ -428,65 +501,98 @@ class AppointmentTile extends StatelessWidget {
     this.showTrainer = false,
     this.showClient = true,
     this.showDate = false,
+    this.grouped = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final a = appointment;
+    final theme = Theme.of(context).textTheme;
     final (label, color) = statusStyle(a);
-    final who = [if (showClient) a.clientName, if (showTrainer) 'with ${a.trainerName}'].join(' ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: FcCard(
-        onTap: onTap,
-        padding: const EdgeInsets.fromLTRB(0, 0, 12, 0),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 5, color: color),
-              const SizedBox(width: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: SizedBox(
-                  width: 56,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(hhmm(a.localStart), style: Theme.of(context).textTheme.titleSmall),
-                      Text(hhmm(a.localEnd), style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(who.isEmpty ? a.workspaceName : who,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-                      if (showDate) Text(shortDate(a.localStart), style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
+    final title = showClient
+        ? a.clientName
+        : showTrainer
+            ? 'Session with ${a.trainerName}'
+            : a.workspaceName;
+    final details = [
+      if (showDate) shortDate(a.localStart),
+      '${hhmm(a.localStart)}–${hhmm(a.localEnd)}',
+      if (showClient && showTrainer) a.trainerName,
+    ].join(' · ');
+    final row = InkWell(
+      onTap: onTap,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 4, color: color),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          StatusPill(label, color: color),
-                          if (a.conflict != null)
-                            const StatusPill('Conflict', color: FitCoachColors.danger),
-                          StatusPill(durationLabel(a.durationMinutes), color: FitCoachColors.textMuted),
+                          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.titleSmall),
+                          const SizedBox(height: 2),
+                          Text(details, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.bodySmall),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        StatusBadge(label, color: color),
+                        if (a.conflict != null) ...[
+                          const SizedBox(height: 4),
+                          const StatusBadge('Conflict', color: FitCoachColors.danger),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
+    if (grouped) return row;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: FcCard(padding: EdgeInsets.zero, child: ClipRRect(borderRadius: BorderRadius.circular(FcRadius.lg), child: row)),
+    );
   }
+}
+
+/// Several appointment rows in one card, divided by hairlines.
+class AppointmentGroup extends StatelessWidget {
+  final List<AppointmentTile> tiles;
+
+  const AppointmentGroup({super.key, required this.tiles});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: FcCard(
+          padding: EdgeInsets.zero,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(FcRadius.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, t) in tiles.indexed) ...[
+                  if (i > 0) const Divider(height: 1),
+                  t,
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
 }

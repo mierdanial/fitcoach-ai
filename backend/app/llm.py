@@ -78,8 +78,8 @@ class LlmService:
                         + self.settings.openrouter_api_key
                     ),
                     "Content-Type": "application/json",
-                    "HTTP-Referer": "https://fitcoach-ai.local",
-                    "X-Title": "FitCoach AI",
+                    "HTTP-Referer": "https://coachring.local",
+                    "X-Title": "CoachRing",
                 },
                 json=payload,
             )
@@ -183,7 +183,7 @@ class LlmService:
         )
 
         prompt = f"""
-You are FitCoach AI, an evidence-grounded
+You are the CoachRing AI coach, an evidence-grounded
 fitness coaching assistant.
 
 CLOSED-KNOWLEDGE RULE
@@ -259,7 +259,7 @@ Do not diagnose an injury or medical condition.
                 {
                     "role": "system",
                     "content": (
-                        "You are FitCoach AI. "
+                        "You are the CoachRing AI coach. "
                         "Follow the closed-knowledge "
                         "rule exactly."
                     ),
@@ -294,7 +294,7 @@ Do not diagnose an injury or medical condition.
         recent = workouts[-15:]
 
         prompt = f"""
-You are FitCoach AI analysing a user's actual
+You are the CoachRing AI coach analysing a user's actual
 training history.
 
 Use ONLY:
@@ -382,7 +382,7 @@ Do not diagnose injuries.
         )
 
         context = f"""
-You are FitCoach AI, a friendly and practical
+You are the CoachRing AI coach, a friendly and practical
 evidence-grounded fitness coach.
 
 IMPORTANT: CLOSED-KNOWLEDGE ENVIRONMENT.

@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     # APPLICATION
     # ==================================================
 
-    app_name: str = "FitCoach AI API"
+    app_name: str = "CoachRing API"
     app_version: str = "2.0.0"
     api_prefix: str = "/api/v1"
 
@@ -97,7 +97,7 @@ class Settings(BaseSettings):
     # How often the API moves subscriptions along (0 disables the loop).
     billing_cycle_minutes: int = 60
     # Seller shown on invoices and receipts.
-    billing_company_name: str = "FitCoach AI"
+    billing_company_name: str = "CoachRing"
 
     # ==================================================
     # ENVIRONMENT VARIABLES

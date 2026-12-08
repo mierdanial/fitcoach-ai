@@ -56,7 +56,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
         children: [
           if (!keyboardOpen) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
               child: FcCard(
                 padding: const EdgeInsets.all(14),
                 child: Row(
@@ -71,7 +71,7 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                             'A coach that knows you.',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: FitCoachColors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -160,13 +160,13 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
                           child: isUser
                               ? Text(
                                   content,
-                                  style: const TextStyle(color: Colors.white),
+                                  style: const TextStyle(color: FitCoachColors.textPrimary),
                                 )
                               : Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Text(
-                                      'FITCOACH AI',
+                                      'COACHRING AI',
                                       style: TextStyle(
                                         color: FitCoachColors.accent,
                                         fontSize: 10,

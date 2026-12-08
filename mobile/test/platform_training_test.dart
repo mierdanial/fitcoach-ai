@@ -270,7 +270,7 @@ void main() {
     };
     server.routes['GET /workspaces/w1/training-sessions/s9'] = (_) => sessionJson('s9', appointmentId: 'a1');
     await pumpPlatform(tester, server, const RoleGate(), size: const Size(420, 2000));
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Training'));
+    await openNav(tester, 'Training');
     await tester.pumpAndSettle();
     expect(find.text('Sessions to record (1)'), findsOneWidget);
     await tester.tap(find.text('Record'));
@@ -292,7 +292,7 @@ void main() {
     server.routes['GET /workspaces/w1/training-sessions/s1'] = (_) => sessionJson('s1',
         status: 'completed', attendance: 'attended', canEdit: false, privateNotes: null, exercises: [benchDone]);
     await pumpPlatform(tester, server, const RoleGate(), size: const Size(420, 2400));
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Training'));
+    await openNav(tester, 'Training');
     await tester.pumpAndSettle();
     expect(find.text('New session'), findsNothing); // admins don't record sessions
     expect(find.text('By trainer'), findsOneWidget);

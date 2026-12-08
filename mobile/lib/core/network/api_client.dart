@@ -51,7 +51,7 @@ class FitCoachApi {
 
     if (user == null) {
       throw ApiException(
-        'You must be signed in to use FitCoach AI.',
+        'You must be signed in to use CoachRing.',
       );
     }
 
@@ -164,7 +164,7 @@ class FitCoachApi {
         health['status'] != 'ok' ||
         health['firebase_auth'] != true) {
       throw ApiException(
-        'The FitCoach AI server is not ready at $_serverUrl. '
+        'The CoachRing server is not ready at $_serverUrl. '
         'Check the backend terminal for startup errors and try again.',
       );
     }

@@ -223,7 +223,7 @@ def test_payment_during_trial_activates_and_keeps_trial_days(actor, db):
     invoices = coach.get(f"/workspaces/{ws['id']}/billing/invoices").json()
     assert len(invoices) == 1 and invoices[0]["amount_cents"] == 8900
     inv = coach.get(f"/workspaces/{ws['id']}/billing/invoices/{invoices[0]['id']}").json()
-    assert inv["billed_to_email"] == coach.email and inv["seller"] == "FitCoach AI"
+    assert inv["billed_to_email"] == coach.email and inv["seller"] == "CoachRing"
     assert owner_notifications(db, coach, "payment_succeeded") == 1
 
 
@@ -860,6 +860,14 @@ def test_admin_overview_mrr_arr_and_distribution(actor, db):
     assert o["payments_30d"]["succeeded"] == 2 and o["payments_30d"]["failed"] == 1
     assert {p["code"]: p["count"] for p in o["by_plan"]}["trainer_solo"] == 2
     assert o["total_workspaces"] == 4
+    # Five accounts (four coaches and the admin), all created just now.
+    assert o["total_users"] == 5 and o["new_registrations_30d"] == 5
+    activity = o["recent_activity"]
+    assert 0 < len(activity) <= 10
+    assert [a["at"] for a in activity] == sorted((a["at"] for a in activity), reverse=True)
+    texts = [a["text"] for a in activity]
+    assert "C One started a free trial" in texts or any("was created" in t for t in texts)
+    assert not any("@" in t for t in texts)  # names only, never email addresses
 
     a.post(f"/workspaces/{ws_a['id']}/billing/cancel", {})
     o = admin.get("/admin/billing/overview").json()

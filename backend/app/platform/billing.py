@@ -40,7 +40,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -1186,4 +1186,49 @@ def platform_overview(db: Session, now: datetime | None = None) -> dict:
         },
         "cancellations_30d": cancellations,
         "cancellation_rate_30d": round(cancellations / base, 3) if base else None,
+        "total_users": db.scalar(select(func.count()).select_from(User)) or 0,
+        "new_registrations_30d": db.scalar(
+            select(func.count()).select_from(User).where(User.created_at >= since)) or 0,
+        "recent_activity": _recent_activity(db),
     }
+
+
+_ACTIVITY_TEXT = {
+    "trial_started": "started a free trial",
+    "payment_succeeded": "paid an invoice",
+    "payment_failed": "had a payment fail",
+    "plan_changed": "changed plan",
+    "renewed": "renewed their subscription",
+    "cancelled": "cancelled their subscription",
+    "refunded": "was refunded",
+    "past_due": "is past due",
+    "trial_ended": "reached the end of their trial",
+    "suspended_for_non_payment": "was suspended for non-payment",
+    "suspended_by_admin": "was suspended by an admin",
+}
+
+
+def _recent_activity(db: Session, limit: int = 10) -> list[dict]:
+    """Latest sign-ups, new workspaces and notable subscription changes,
+    newest first. Names only: no email addresses leave this summary."""
+    items: list[tuple[datetime, str, str]] = []
+    for user in db.scalars(select(User).order_by(User.created_at.desc()).limit(limit)):
+        items.append((user.created_at, "user_registered", f"{user.display_name or 'A new user'} signed up"))
+    for ws in db.scalars(select(Workspace).order_by(Workspace.created_at.desc()).limit(limit)):
+        kind = "gym" if ws.type == "gym" else "trainer workspace"
+        items.append((ws.created_at, "workspace_created", f"{ws.name} was created ({kind})"))
+    events = db.execute(
+        select(SubscriptionEvent, Workspace.name)
+        .join(Workspace, Workspace.id == SubscriptionEvent.workspace_id)
+        .where(SubscriptionEvent.kind.in_(_ACTIVITY_TEXT))
+        .order_by(SubscriptionEvent.created_at.desc())
+        .limit(limit)
+    )
+    for event, name in events:
+        items.append((event.created_at, "subscription", f"{name} {_ACTIVITY_TEXT[event.kind]}"))
+
+    def aware(at: datetime) -> datetime:
+        return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+    items.sort(key=lambda item: aware(item[0]), reverse=True)
+    return [{"kind": kind, "text": text, "at": aware(at).isoformat()} for at, kind, text in items[:limit]]

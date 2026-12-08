@@ -5,13 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../ui/adaptive_shell.dart';
+import '../../ui/components.dart';
+import '../platform_models.dart' show relativeDay;
 import '../../widgets/fc_card.dart';
 import '../../widgets/fc_ui.dart';
 import '../billing_models.dart';
 import '../platform_api.dart';
 import '../platform_controller.dart';
-import '../scheduling_models.dart' show shortDate;
 import 'platform_ui.dart';
+import '../../ui/app_date.dart';
 
 // ------------------------------------------------------------- providers
 
@@ -32,10 +35,9 @@ void refreshBilling(WidgetRef ref, String workspaceId) {
   ref.invalidate(billingProvider(workspaceId));
 }
 
-String _date(DateTime? value) => value == null ? '—' : shortDate(value);
+String _date(DateTime? value) => value == null ? '—' : AppDate.short(value);
 
-String _dateYear(DateTime? value) =>
-    value == null ? '—' : '${shortDate(value)} ${value.year}';
+String _dateYear(DateTime? value) => value == null ? '—' : AppDate.date(value);
 
 int _daysLeft(DateTime? until) {
   if (until == null) return 0;
@@ -145,7 +147,7 @@ BillingNotice? billingNotice(Entitlements ent, {required bool isOwner}) {
       'cancelled' => 'The subscription was cancelled and has ended.',
       _ => 'The subscription has expired.',
     };
-    return BillingNotice(Icons.pause_circle_outline, FitCoachColors.danger, 'Workspace is read-only',
+    return BillingNotice(Icons.lock_outline, FitCoachColors.danger, 'Workspace is read-only',
         '$why Your data is kept and can still be viewed, but changes are paused.$contact',
         action: isOwner ? 'Reactivate' : null);
   }
@@ -183,33 +185,13 @@ class BillingNoticeCard extends StatelessWidget {
   const BillingNoticeCard({super.key, required this.notice, this.onAction});
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        decoration: BoxDecoration(
-          color: notice.color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: notice.color.withValues(alpha: 0.45)),
-        ),
-        child: Row(
-          children: [
-            Icon(notice.icon, color: notice.color),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(notice.title,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(color: notice.color)),
-                  const SizedBox(height: 2),
-                  Text(notice.body, style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
-            ),
-            if (onAction != null && notice.action != null)
-              TextButton(onPressed: onAction, child: Text(notice.action!)),
-          ],
-        ),
+  Widget build(BuildContext context) => NoticeBanner(
+        icon: notice.icon,
+        color: notice.color,
+        title: notice.title,
+        body: notice.body,
+        actionLabel: notice.action,
+        onAction: onAction,
       );
 }
 
@@ -248,10 +230,10 @@ class PlanPickerScreen extends ConsumerStatefulWidget {
   final String workspaceId;
 
   /// First visit after creating the workspace: no back button, a welcome
-  /// heading, and the shared drawer so the user can still switch or sign out.
-  final Widget? drawer;
+  /// heading, and the account menu so the user can still switch or sign out.
+  final Widget? accountMenu;
 
-  const PlanPickerScreen({super.key, required this.workspaceId, this.drawer});
+  const PlanPickerScreen({super.key, required this.workspaceId, this.accountMenu});
 
   @override
   ConsumerState<PlanPickerScreen> createState() => _PlanPickerScreenState();
@@ -407,14 +389,14 @@ class _PlanPickerScreenState extends ConsumerState<PlanPickerScreen> {
   Widget build(BuildContext context) {
     final catalog = _catalog;
     final billing = _billing;
-    final first = widget.drawer != null;
+    final first = widget.accountMenu != null;
     return PlatformPage(
       title: first ? 'Choose your plan' : 'Plans',
-      drawer: widget.drawer,
+      actions: first ? [widget.accountMenu!, const SizedBox(width: 8)] : null,
       showBack: !first,
       children: [
         if (_error != null)
-          PlatformMessage(
+          PlatformMessage(error: true, 
             icon: Icons.cloud_off_outlined,
             title: 'Plans could not be loaded',
             body: '$_error',
@@ -422,13 +404,10 @@ class _PlanPickerScreenState extends ConsumerState<PlanPickerScreen> {
             onAction: _load,
           )
         else if (catalog == null || billing == null)
-          const Padding(
-            padding: EdgeInsets.all(40),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const PageSkeleton(rows: 3)
         else ...[
           FcHeading(
-            first ? 'Welcome to FitCoach AI' : 'Plans for ${billing.workspaceName}',
+            first ? 'Welcome to CoachRing' : 'Plans for ${billing.workspaceName}',
             subtitle: billing.segment == 'gym'
                 ? 'Gym plans include the trainers and clients shown. Clients never pay.'
                 : 'Plans for independent trainers. Clients never pay.',
@@ -467,8 +446,10 @@ class _PlanPickerScreenState extends ConsumerState<PlanPickerScreen> {
                     'Pay the outstanding renewal from Billing, then you can change plan.'),
               ),
             ),
-          Center(
+          SizedBox(
+            width: double.infinity,
             child: SegmentedButton<String>(
+              showSelectedIcon: false,
               segments: [
                 const ButtonSegment(value: 'month', label: Text('Monthly')),
                 ButtonSegment(
@@ -528,7 +509,7 @@ class _PlanPickerScreenState extends ConsumerState<PlanPickerScreen> {
             loading: busy,
             onPressed: _busyPlan == null ? () => _startTrial(plan) : null,
           ));
-          actions.add(TextButton(
+          actions.add(OutlinedButton(
             onPressed: _busyPlan == null ? () => _subscribe(plan) : null,
             child: const Text('Pay now instead'),
           ));
@@ -555,7 +536,7 @@ class _PlanPickerScreenState extends ConsumerState<PlanPickerScreen> {
           ));
         }
         if (sub.isTrial) {
-          actions.add(TextButton(
+          actions.add(OutlinedButton(
             onPressed: _busyPlan == null ? () => _subscribe(plan) : null,
             child: const Text('Subscribe now'),
           ));
@@ -574,43 +555,74 @@ class _PlanPickerScreenState extends ConsumerState<PlanPickerScreen> {
       }
     }
 
+    final limits = [
+      for (final entry in plan.limits.entries)
+        if (entry.key != 'max_branches' || (entry.value ?? 2) > 1)
+          '${_limitText(entry.value)} ${(catalog.limitLabels[entry.key] ?? entry.key).toLowerCase()}',
+    ];
     return FcCard(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text(plan.name, style: theme.titleMedium)),
-              if (isCurrent) StatusPill(statusLabel(sub.status), color: _statusColor(sub.status)),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(plan.name, style: theme.titleMedium?.copyWith(fontSize: 15)),
+                    if (isCurrent) StatusPill(statusLabel(sub.status), color: _statusColor(sub.status)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text.rich(TextSpan(children: [
+                TextSpan(
+                    text: formatMoney(price, currency: plan.currency, compact: true),
+                    style: theme.headlineSmall?.copyWith(fontSize: 20, color: FitCoachColors.textPrimary)),
+                TextSpan(text: ' / ${intervalLabel(_interval)}', style: theme.bodySmall),
+              ])),
             ],
           ),
-          const SizedBox(height: 8),
-          Text.rich(TextSpan(children: [
-            TextSpan(
-                text: formatMoney(price, currency: plan.currency, compact: true),
-                style: theme.headlineSmall?.copyWith(color: FitCoachColors.textPrimary)),
-            TextSpan(text: ' / ${intervalLabel(_interval)}', style: theme.bodySmall),
-          ])),
           if (monthlyEquivalent != null)
-            Text('${formatMoney(monthlyEquivalent, currency: plan.currency)} a month, billed yearly',
-                style: theme.bodySmall),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text('${formatMoney(monthlyEquivalent, currency: plan.currency)} a month, billed yearly',
+                  style: theme.bodySmall),
+            ),
           if (plan.description.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(plan.description, style: theme.bodyMedium),
           ],
-          const SizedBox(height: 12),
-          for (final entry in plan.limits.entries)
-            if (entry.key != 'max_branches' || (entry.value ?? 2) > 1)
-              _line(Icons.people_outline,
-                  '${_limitText(entry.value)} ${(catalog.limitLabels[entry.key] ?? entry.key).toLowerCase()}'),
+          if (limits.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: FitCoachColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(FcRadius.md),
+                border: Border.all(color: FitCoachColors.border),
+              ),
+              child: Text('${limits.first.startsWith('Unlimited') ? '' : 'Up to '}${limits.join(' · ')}',
+                  style: theme.labelMedium?.copyWith(color: FitCoachColors.textPrimary)),
+            ),
+          ],
+          const SizedBox(height: 10),
           for (final feature in plan.features)
-            _line(feature.available ? Icons.check_circle_outline : Icons.schedule,
+            _line(feature.available ? Icons.check : Icons.schedule,
                 feature.available ? feature.label : '${feature.label} (coming soon)',
                 muted: !feature.available),
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 14),
-            for (final a in actions) SizedBox(width: double.infinity, child: a),
+            for (final (i, a) in actions.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              SizedBox(width: double.infinity, child: a),
+            ],
           ],
         ],
       ),
@@ -622,7 +634,7 @@ class _PlanPickerScreenState extends ConsumerState<PlanPickerScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: muted ? FitCoachColors.textMuted : FitCoachColors.success),
+            Icon(icon, size: 16, color: muted ? FitCoachColors.textMuted : FitCoachColors.success),
             const SizedBox(width: 8),
             Expanded(
               child: Text(text,
@@ -820,7 +832,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Card details are entered on the payment provider\'s secure page and are never stored by FitCoach.',
+                  'Card details are entered on the payment provider\'s secure page and are never stored by CoachRing.',
                   style: theme.bodySmall,
                 ),
               ),
@@ -1059,11 +1071,8 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       children: [
         async.when(
           skipLoadingOnRefresh: true,
-          loading: () => const Padding(
-            padding: EdgeInsets.all(40),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (error, _) => PlatformMessage(
+          loading: () => const PageSkeleton(rows: 3),
+          error: (error, _) => PlatformMessage(error: !(error is PlatformApiException && error.status == 403), 
             icon: error is PlatformApiException && error.status == 403
                 ? Icons.lock_outline
                 : Icons.cloud_off_outlined,
@@ -1127,7 +1136,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
         ),
       // ------------------------------------------------------ plan
       FcCard(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         child: sub == null
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1151,14 +1160,19 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(sub.plan.name, style: theme.titleLarge)),
+                      Expanded(child: Text(sub.plan.name, style: theme.titleMedium)),
                       StatusPill(statusLabel(sub.status), color: _statusColor(sub.status)),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text('${formatMoney(sub.amountCents, currency: sub.currency)} per ${intervalLabel(sub.interval)}',
-                      style: theme.bodyMedium),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 2),
+                  Text.rich(TextSpan(children: [
+                    TextSpan(
+                        text: formatMoney(sub.amountCents, currency: sub.currency),
+                        style: theme.displaySmall),
+                    TextSpan(text: ' per ${intervalLabel(sub.interval)}', style: theme.bodySmall),
+                  ])),
+                  const Divider(height: 24),
+                  _facts([
                   if (sub.isTrial)
                     _fact('Trial ends', '${_dateYear(sub.trialEndsAt)} (${_days(_daysLeft(sub.trialEndsAt))} left)'),
                   if (sub.nextBillingAt != null && !sub.isCancelled)
@@ -1174,6 +1188,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                   if (sub.status == 'suspended' && sub.suspendedReason != null)
                     _fact('Reason', sub.suspendedReason!),
                   _fact('Payment method', b.paymentMethod ?? 'None saved'),
+                  ]),
                   if (sub.scheduledChange != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -1185,7 +1200,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                       ),
                     ),
                   if (b.canManage) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -1216,6 +1231,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                         if (!sub.isCancelled && sub.status != 'expired')
                           TextButton(
                             onPressed: _busy ? null : () => _cancel(b),
+                            style: TextButton.styleFrom(foregroundColor: FitCoachColors.dangerText),
                             child: const Text('Cancel subscription'),
                           ),
                       ],
@@ -1224,11 +1240,11 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                 ],
               ),
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
       // ----------------------------------------------------- usage
-      const FcHeading('Usage', subtitle: 'Against your plan\'s limits.'),
-      FcCard(
-        padding: const EdgeInsets.all(18),
+      SectionCard(
+        title: 'Usage',
+        subtitle: 'Against your plan\'s limits.',
         child: Column(
           children: [
             _usage('Clients', ent.usage['clients'] ?? 0, ent.limits['max_clients'],
@@ -1264,14 +1280,14 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           ),
         ),
       ],
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
       // -------------------------------------------------- payments
-      const FcHeading('Payments'),
       _listCard(
+        'Payments',
         _payments,
         empty: 'No payments yet.',
         builder: (p) => ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           title: Text('${p.kindLabel} · ${p.planName}'),
           subtitle: Text([
             _dateYear(p.createdAt),
@@ -1290,25 +1306,31 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           onTap: p.isPending && b.canManage ? () => _openCheckout(p) : null,
         ),
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
       // -------------------------------------------------- invoices
-      const FcHeading('Invoices'),
       _listCard(
+        'Invoices',
         _invoices,
         empty: 'Invoices appear here after each successful payment.',
         builder: (inv) => ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          leading: const Icon(Icons.receipt_long_outlined),
+          contentPadding: const EdgeInsets.only(left: 12, right: 6),
           title: Text(inv.number),
           subtitle: Text('${_dateYear(inv.issuedAt)} · ${inv.description}',
               maxLines: 2, overflow: TextOverflow.ellipsis),
-          trailing: Text(formatMoney(inv.amountCents, currency: inv.currency)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(formatMoney(inv.amountCents, currency: inv.currency),
+                  style: Theme.of(context).textTheme.titleSmall),
+              const Icon(Icons.chevron_right, color: FitCoachColors.textMuted),
+            ],
+          ),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => InvoiceScreen(workspaceId: widget.workspaceId, invoiceId: inv.id),
           )),
         ),
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
       if ((_history ?? const []).isNotEmpty)
         FcCard(
           padding: EdgeInsets.zero,
@@ -1331,16 +1353,21 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   }
 
   Widget _fact(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
+        padding: const EdgeInsets.only(bottom: 10, right: 8),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 150,
-              child: Text(label, style: Theme.of(context).textTheme.bodySmall),
-            ),
-            Expanded(child: Text(value, style: Theme.of(context).textTheme.bodyMedium)),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 2),
+            Text(value, style: Theme.of(context).textTheme.bodyLarge),
           ],
+        ),
+      );
+
+  /// Plan facts in two columns.
+  Widget _facts(List<Widget> facts) => LayoutBuilder(
+        builder: (context, c) => Wrap(
+          children: [for (final f in facts) SizedBox(width: c.maxWidth / 2, child: f)],
         ),
       );
 
@@ -1382,23 +1409,28 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
     );
   }
 
-  Widget _listCard<T>(List<T>? items, {required String empty, required Widget Function(T) builder}) {
+  Widget _listCard<T>(String title, List<T>? items,
+      {required String empty, required Widget Function(T) builder}) {
+    final Widget body;
     if (items == null) {
-      return const FcCard(
-        padding: EdgeInsets.all(18),
+      body = const Padding(
+        padding: EdgeInsets.all(16),
         child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
       );
-    }
-    if (items.isEmpty) {
-      return FcCard(
-        padding: const EdgeInsets.all(18),
+    } else if (items.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
         child: Text(empty, style: Theme.of(context).textTheme.bodySmall),
       );
+    } else {
+      body = Column(children: [
+        for (final item in items) ...[
+          const Divider(height: 1),
+          builder(item),
+        ],
+      ]);
     }
-    return FcCard(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(children: [for (final item in items) builder(item)]),
-    );
+    return SectionCard(title: title, padding: EdgeInsets.zero, child: body);
   }
 }
 
@@ -1451,7 +1483,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
             ],
             children: [
               if (snapshot.hasError)
-                PlatformMessage(
+                PlatformMessage(error: true, 
                   icon: Icons.receipt_long_outlined,
                   title: 'Invoice could not be loaded',
                   body: '${snapshot.error}',
@@ -1460,7 +1492,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
                       ref.read(platformApiProvider).invoice(widget.workspaceId, widget.invoiceId)),
                 )
               else if (inv == null)
-                const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+                const PageSkeleton(rows: 3)
               else
                 FcCard(
                   padding: const EdgeInsets.all(20),
@@ -1523,43 +1555,31 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
 
 // ---------------------------------------------------- platform admin
 
-/// FitCoach staff only. The server hides every admin endpoint (404) from
+/// CoachRing staff only. The server hides every admin endpoint (404) from
 /// anyone else, so this screen cannot be used to discover the area.
 class AdminBillingScreen extends ConsumerWidget {
   const AdminBillingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => DefaultTabController(
+  Widget build(BuildContext context, WidgetRef ref) => const DefaultTabController(
         length: 5,
-        child: FcBackground(
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            appBar: AppBar(
-              title: const Text('Platform billing'),
-              bottom: const TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                tabs: [
-                  Tab(text: 'Overview'),
-                  Tab(text: 'Plans'),
-                  Tab(text: 'Subscriptions'),
-                  Tab(text: 'Payments'),
-                  Tab(text: 'Settings'),
-                ],
-              ),
-            ),
-            body: const SafeArea(
-              child: TabBarView(
-                children: [
-                  _AdminOverviewTab(),
-                  _AdminPlansTab(),
-                  _AdminSubscriptionsTab(),
-                  _AdminPaymentsTab(),
-                  _AdminSettingsTab(),
-                ],
-              ),
-            ),
-          ),
+        child: TabbedPage(
+          title: 'Platform admin',
+          scrollable: true,
+          tabs: [
+            Tab(text: 'Overview'),
+            Tab(text: 'Plans'),
+            Tab(text: 'Subscriptions'),
+            Tab(text: 'Payments'),
+            Tab(text: 'Settings'),
+          ],
+          views: [
+            _AdminOverviewTab(),
+            _AdminPlansTab(),
+            _AdminSubscriptionsTab(),
+            _AdminPaymentsTab(),
+            _AdminSettingsTab(),
+          ],
         ),
       );
 }
@@ -1628,14 +1648,14 @@ abstract class _AdminTabState<W extends ConsumerStatefulWidget, T> extends Consu
       onRefresh: load,
       children: [
         if (error != null)
-          PlatformMessage(
+          PlatformMessage(error: true, 
               icon: Icons.cloud_off_outlined,
               title: 'Could not load',
               body: '$error',
               actionLabel: 'Try again',
               onAction: load)
         else if (value == null)
-          const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+          const PageSkeleton(rows: 3)
         else
           ...buildData(context, value),
       ],
@@ -1643,38 +1663,26 @@ abstract class _AdminTabState<W extends ConsumerStatefulWidget, T> extends Consu
   }
 }
 
-class _Stat extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color? color;
-
-  const _Stat(this.label, this.value, {this.color});
-
-  @override
-  Widget build(BuildContext context) => FcCard(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(value,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: color ?? FitCoachColors.textPrimary)),
-            const SizedBox(height: 2),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-          ],
+/// Coloured dot, label and count, used for the subscription status legend.
+Widget _legendTile(BuildContext context, String label, int count, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: FitCoachColors.border),
+        borderRadius: BorderRadius.circular(FcRadius.md),
+      ),
+      child: Row(children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(label,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
         ),
-      );
-}
+        const SizedBox(width: 4),
+        Text('$count', style: Theme.of(context).textTheme.titleSmall),
+      ]),
+    );
 
-Widget _statGrid(List<Widget> tiles) => LayoutBuilder(builder: (context, c) {
-      final columns = c.maxWidth >= 700 ? 4 : (c.maxWidth >= 420 ? 3 : 2);
-      const gap = 10.0;
-      final width = (c.maxWidth - gap * (columns - 1)) / columns;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [for (final t in tiles) SizedBox(width: width, child: t)],
-      );
-    });
+Widget _statGrid(List<Widget> tiles) => StatGrid(children: tiles);
 
 class _AdminOverviewTab extends ConsumerStatefulWidget {
   const _AdminOverviewTab();
@@ -1707,54 +1715,195 @@ class _AdminOverviewTabState extends _AdminTabState<_AdminOverviewTab, AdminOver
   @override
   List<Widget> buildData(BuildContext context, AdminOverview o) {
     final rate = o.cancellationRate;
+    final text = Theme.of(context).textTheme;
+    final subscriptions = o.byStatus.values.fold<int>(0, (a, b) => a + b);
+    const statuses = [
+      ('active', 'Active', FitCoachColors.success),
+      ('trialing', 'On trial', FitCoachColors.info),
+      ('past_due', 'Past due', FitCoachColors.warning),
+      ('suspended', 'Suspended', FitCoachColors.danger),
+      ('cancelled', 'Cancelled', FitCoachColors.textMuted),
+      ('expired', 'Expired', FitCoachColors.borderStrong),
+    ];
     return [
       _statGrid([
-        _Stat('Monthly recurring revenue', formatMoney(o.mrrCents, currency: o.currency, compact: true)),
-        _Stat('Annual run rate', formatMoney(o.arrCents, currency: o.currency, compact: true)),
-        _Stat('Trainer subscriptions', '${o.trainerSubscriptions}'),
-        _Stat('Gym subscriptions', '${o.gymSubscriptions}'),
-        _Stat('Active', '${o.byStatus['active'] ?? 0}', color: FitCoachColors.success),
-        _Stat('On trial', '${o.byStatus['trialing'] ?? 0}', color: FitCoachColors.accent),
-        _Stat('Past due', '${o.byStatus['past_due'] ?? 0}', color: FitCoachColors.warning),
-        _Stat('Suspended', '${o.byStatus['suspended'] ?? 0}', color: FitCoachColors.danger),
-        _Stat('Cancelled', '${o.byStatus['cancelled'] ?? 0}'),
-        _Stat('Expired', '${o.byStatus['expired'] ?? 0}'),
-        _Stat('Workspaces without a plan', '${o.workspacesWithoutSubscription}'),
-        _Stat('Cancellation rate (30 days)', rate == null ? '—' : '${(rate * 100).toStringAsFixed(1)}%'),
+        StatCard(
+          label: 'Users',
+          value: '${o.totalUsers}',
+          icon: Icons.people_alt_outlined,
+          caption: '+${o.newRegistrations30d} in 30 days',
+          captionColor: o.newRegistrations30d > 0 ? FitCoachColors.success : null,
+        ),
+        StatCard(
+          label: 'Workspaces',
+          value: '${o.totalWorkspaces}',
+          icon: Icons.store_mall_directory_outlined,
+          caption: '${o.workspacesWithoutSubscription} without a plan',
+        ),
+        StatCard(
+          label: 'Monthly recurring revenue',
+          value: formatMoney(o.mrrCents, currency: o.currency, compact: true),
+          icon: Icons.payments_outlined,
+          caption: 'paying subscriptions',
+        ),
+        StatCard(
+          label: 'Annual run rate',
+          value: formatMoney(o.arrCents, currency: o.currency, compact: true),
+          icon: Icons.trending_up,
+          caption: 'MRR × 12',
+        ),
       ]),
-      const SizedBox(height: 20),
-      const FcHeading('Payments, last 30 days'),
-      _statGrid([
-        _Stat('Collected', formatMoney(o.collectedCents, currency: o.currency)),
-        _Stat('Successful', '${o.paymentsSucceeded}', color: FitCoachColors.success),
-        _Stat('Failed', '${o.paymentsFailed}', color: FitCoachColors.danger),
-        _Stat('Pending', '${o.paymentsPending}', color: FitCoachColors.warning),
-        _Stat('Refunded', formatMoney(o.refundedCents, currency: o.currency)),
-      ]),
-      const SizedBox(height: 20),
-      const FcHeading('By plan'),
-      FcCard(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(children: [
-          for (final p in o.byPlan)
-            ListTile(
-              title: Text('${p['name']}'),
-              subtitle: Text('${p['segment']} · ${p['paying']} paying'),
-              trailing: Text('${p['count']}', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: FcSpace.lg),
+      SplitLayout(
+        main: [
+          SectionCard(
+            title: 'Subscriptions',
+            subtitle: '$subscriptions in total · ${o.trainerSubscriptions} trainer · ${o.gymSubscriptions} gym',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (subscriptions > 0) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: SizedBox(
+                      height: 10,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (final (key, _, color) in statuses)
+                          if ((o.byStatus[key] ?? 0) > 0)
+                            Expanded(flex: o.byStatus[key]!, child: ColoredBox(color: color)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: FcSpace.md),
+                ],
+                for (var row = 0; row < statuses.length; row += 3) ...[
+                  if (row > 0) const SizedBox(height: FcSpace.sm),
+                  Row(children: [
+                    for (var i = row; i < row + 3; i++) ...[
+                      if (i > row) const SizedBox(width: FcSpace.sm),
+                      Expanded(
+                        child: _legendTile(
+                            context, statuses[i].$2, o.byStatus[statuses[i].$1] ?? 0, statuses[i].$3),
+                      ),
+                    ],
+                  ]),
+                ],
+                const SizedBox(height: FcSpace.md),
+                Row(children: [
+                  Expanded(
+                    child: Text('Cancellation rate, last 30 days (${o.cancellations} cancelled)',
+                        style: text.bodySmall),
+                  ),
+                  Text(rate == null ? '—' : '${(rate * 100).toStringAsFixed(1)}%', style: text.titleSmall),
+                ]),
+              ],
             ),
-          if (o.byPlan.isEmpty) const ListTile(title: Text('No subscriptions yet.')),
-        ]),
+          ),
+          SectionCard(
+            title: 'Payments',
+            subtitle: 'Last 30 days',
+            child: Column(
+              children: [
+                for (final (i, (label, value, color)) in [
+                  ('Collected', formatMoney(o.collectedCents, currency: o.currency), null),
+                  ('Successful', '${o.paymentsSucceeded}', FitCoachColors.successText),
+                  ('Failed', '${o.paymentsFailed}', FitCoachColors.dangerText),
+                  ('Pending', '${o.paymentsPending}', FitCoachColors.warningText),
+                  ('Refunded', formatMoney(o.refundedCents, currency: o.currency), null),
+                ].indexed) ...[
+                  if (i > 0) const Divider(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    child: Row(children: [
+                      Expanded(child: Text(label, style: text.bodyMedium)),
+                      Text(value, style: text.titleSmall?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()])),
+                    ]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        side: [
+          SectionCard(
+            title: 'Recent activity',
+            subtitle: 'Sign-ups, workspaces and subscriptions',
+            child: o.recentActivity.isEmpty
+                ? const InlineEmpty(icon: Icons.history, message: 'Nothing yet.')
+                : Column(
+                    children: [
+                      for (final a in o.recentActivity)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FcIconTile(
+                                switch (a.kind) {
+                                  'user_registered' => Icons.person_add_alt,
+                                  'workspace_created' => Icons.add_business_outlined,
+                                  _ => Icons.receipt_long_outlined,
+                                },
+                                color: switch (a.kind) {
+                                  'user_registered' => FitCoachColors.primary,
+                                  'workspace_created' => FitCoachColors.secondary,
+                                  _ => FitCoachColors.info,
+                                },
+                                size: 30,
+                              ),
+                              const SizedBox(width: FcSpace.md),
+                              Expanded(
+                                child: Text(a.text,
+                                    style: text.bodyMedium?.copyWith(color: FitCoachColors.textPrimary)),
+                              ),
+                              const SizedBox(width: FcSpace.sm),
+                              Text(relativeDay(a.at), style: text.bodySmall),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          SectionCard(
+            title: 'By plan',
+            child: o.byPlan.isEmpty
+                ? const InlineEmpty(icon: Icons.workspace_premium_outlined, message: 'No subscriptions yet.')
+                : Column(children: [
+                    for (final p in o.byPlan)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${p['name']}', style: text.titleSmall),
+                                Text('${p['segment'] == 'gym' ? 'Gym' : 'Trainer'} · ${p['paying']} paying',
+                                    style: text.bodySmall),
+                              ],
+                            ),
+                          ),
+                          Text('${p['count']}', style: text.titleMedium),
+                        ]),
+                      ),
+                  ]),
+          ),
+          SectionCard(
+            title: 'Billing cycle',
+            subtitle: 'Renewals, retries, reminders and expiries also run automatically on the server.',
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: _running ? null : _runCycle,
+                icon: _running
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.sync, size: 18),
+                label: const Text('Run billing cycle now'),
+              ),
+            ),
+          ),
+        ],
       ),
-      const SizedBox(height: 20),
-      FcPrimaryButton(
-        label: 'Run billing cycle now',
-        icon: Icons.sync,
-        loading: _running,
-        onPressed: _runCycle,
-      ),
-      const SizedBox(height: 6),
-      Text('Renewals, retries, reminders and expiries also run automatically on the server.',
-          style: Theme.of(context).textTheme.bodySmall),
     ];
   }
 }
@@ -1785,55 +1934,63 @@ class _AdminPlansTabState extends _AdminTabState<_AdminPlansTab, AdminPlanCatalo
     }
   }
 
+  Widget _planCard(BuildContext context, AdminPlanCatalog catalog, BillingPlan plan) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: FcCard(
+        onTap: () => _edit(catalog, plan),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Expanded(child: Text(plan.name, style: text.titleMedium)),
+              StatusPill(plan.isActive ? 'Active' : 'Hidden',
+                  color: plan.isActive ? FitCoachColors.success : FitCoachColors.textMuted),
+            ]),
+            Text('Code: ${plan.code.toUpperCase()}', style: text.bodySmall),
+            const SizedBox(height: 10),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: formatMoney(plan.monthlyPriceCents, currency: plan.currency), style: text.displaySmall),
+                TextSpan(text: ' / month', style: text.bodyMedium),
+                TextSpan(
+                    text: '  ·  ${formatMoney(plan.annualPriceCents, currency: plan.currency)} / year',
+                    style: text.bodySmall),
+              ]),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              [
+                for (final e in plan.limits.entries) '${catalog.limitLabels[e.key] ?? e.key}: ${_limitText(e.value)}',
+              ].join(' · '),
+              style: text.bodyMedium,
+            ),
+            if (plan.features.isNotEmpty)
+              Text(plan.features.map((f) => f.label).join(', '), style: text.bodySmall),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: () => _edit(catalog, plan), child: const Text('Edit plan')),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   List<Widget> buildData(BuildContext context, AdminPlanCatalog catalog) => [
         Text('Edit prices, limits, features and availability. Existing subscribers keep their current '
             'period; changes apply from the next renewal.',
             style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 12),
-        for (final plan in catalog.plans)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: FcCard(
-              onTap: () => _edit(catalog, plan),
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          Flexible(child: Text(plan.name, style: Theme.of(context).textTheme.titleMedium)),
-                          const SizedBox(width: 8),
-                          StatusPill(plan.segment == 'gym' ? 'Gym' : 'Trainer'),
-                          if (!plan.isActive) ...[
-                            const SizedBox(width: 6),
-                            const StatusPill('Hidden', color: FitCoachColors.textMuted),
-                          ],
-                        ]),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${formatMoney(plan.monthlyPriceCents, currency: plan.currency)} / month · '
-                          '${formatMoney(plan.annualPriceCents, currency: plan.currency)} / year',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        Text(
-                          [
-                            for (final e in plan.limits.entries)
-                              '${catalog.limitLabels[e.key] ?? e.key}: ${_limitText(e.value)}',
-                            '${plan.features.length} features',
-                          ].join(' · '),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.edit_outlined),
-                ],
-              ),
-            ),
-          ),
+        for (final (segment, label) in [('trainer', 'Trainer'), ('gym', 'Gym')])
+          if (catalog.plans.any((p) => p.segment == segment)) ...[
+            const SizedBox(height: 14),
+            Text(label, style: Theme.of(context).textTheme.labelMedium),
+            const SizedBox(height: 6),
+            for (final plan in catalog.plans.where((p) => p.segment == segment)) _planCard(context, catalog, plan),
+          ],
+        for (final plan in catalog.plans.where((p) => p.segment != 'gym' && p.segment != 'trainer'))
+          _planCard(context, catalog, plan),
       ];
 }
 
@@ -2024,57 +2181,84 @@ class _AdminSubscriptionsTabState extends _AdminTabState<_AdminSubscriptionsTab,
   }
 
   @override
-  List<Widget> buildData(BuildContext context, List<AdminSubscription> subs) => [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+  List<Widget> buildData(BuildContext context, List<AdminSubscription> subs) {
+    final text = Theme.of(context).textTheme;
+    return [
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
           children: [
             for (final s in [null, 'trialing', 'active', 'past_due', 'suspended', 'cancelled', 'expired'])
-              ChoiceChip(
-                label: Text(s == null ? 'All' : statusLabel(s)),
-                selected: _status == s,
-                onSelected: (_) {
-                  setState(() => _status = s);
-                  load();
-                },
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  showCheckmark: false,
+                  label: Text(s == null ? 'All' : statusLabel(s)),
+                  selected: _status == s,
+                  onSelected: (_) {
+                    setState(() => _status = s);
+                    load();
+                  },
+                ),
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        if (subs.isEmpty) const Text('No subscriptions match.'),
-        for (final s in subs)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: FcCard(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Expanded(child: Text(s.workspaceName, style: Theme.of(context).textTheme.titleSmall)),
-                    StatusPill(statusLabel(s.status), color: _statusColor(s.status)),
-                  ]),
-                  Text('${s.ownerName} · ${s.ownerEmail}', style: Theme.of(context).textTheme.bodySmall),
-                  Text(
-                    '${s.planName} · ${formatMoney(s.amountCents)} / ${intervalLabel(s.interval)} · '
-                    '${s.usage['clients'] ?? 0} clients, ${s.usage['trainers'] ?? 0} trainers',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  if (s.suspendedReason != null)
-                    Text('Suspended: ${s.suspendedReason}', style: Theme.of(context).textTheme.bodySmall),
-                  if (s.status != 'expired')
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () => _act(s),
-                        child: Text(s.status == 'suspended' ? 'Reinstate' : 'Suspend'),
+      ),
+      const SizedBox(height: 12),
+      if (subs.isEmpty)
+        const InlineEmpty(icon: Icons.receipt_long_outlined, message: 'No subscriptions match.')
+      else
+        FcCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, s) in subs.indexed) ...[
+                if (i > 0) const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Expanded(child: Text(s.workspaceName, style: text.titleMedium)),
+                        StatusPill(statusLabel(s.status), color: _statusColor(s.status)),
+                      ]),
+                      const SizedBox(height: 2),
+                      Text('${s.ownerName} · ${s.ownerEmail}', style: text.bodyMedium),
+                      Text(
+                        '${s.planName} · ${formatMoney(s.amountCents)} / ${intervalLabel(s.interval)} · '
+                        '${s.usage['clients'] ?? 0} clients, ${s.usage['trainers'] ?? 0} trainers',
+                        style: text.bodySmall,
                       ),
-                    ),
-                ],
-              ),
-            ),
+                      if (s.suspendedReason != null)
+                        Text('Suspended: ${s.suspendedReason}',
+                            style: text.bodySmall?.copyWith(color: FitCoachColors.dangerText)),
+                      if (s.status != 'expired') ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton(
+                            onPressed: () => _act(s),
+                            style: s.status == 'suspended'
+                                ? null
+                                : OutlinedButton.styleFrom(
+                                    foregroundColor: FitCoachColors.dangerText,
+                                    side: const BorderSide(color: FitCoachColors.dangerTint),
+                                  ),
+                            child: Text(s.status == 'suspended' ? 'Reinstate' : 'Suspend'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
-      ];
+        ),
+    ];
+  }
 }
 
 class _AdminPaymentsTab extends ConsumerStatefulWidget {
@@ -2113,48 +2297,63 @@ class _AdminPaymentsTabState extends _AdminTabState<_AdminPaymentsTab, List<Paym
   }
 
   @override
-  List<Widget> buildData(BuildContext context, List<PaymentRecord> rows) => [
-        if (rows.isEmpty) const Text('No payments yet.'),
-        for (final p in rows)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: FcCard(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
+  List<Widget> buildData(BuildContext context, List<PaymentRecord> rows) {
+    final text = Theme.of(context).textTheme;
+    if (rows.isEmpty) return const [InlineEmpty(icon: Icons.payments_outlined, message: 'No payments yet.')];
+    return [
+      FcCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, p) in rows.indexed) ...[
+              if (i > 0) const Divider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Expanded(child: Text('${p.workspaceName ?? ''} · ${p.kindLabel}', style: text.titleMedium)),
+                      Text(formatMoney(p.amountCents, currency: p.currency),
+                          style: text.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                    ]),
+                    const SizedBox(height: 2),
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${p.workspaceName ?? ''} · ${p.kindLabel}', style: Theme.of(context).textTheme.titleSmall),
-                        Text(
-                          [
-                            p.planName,
-                            _dateYear(p.createdAt),
-                            p.provider,
-                            if (p.failureReason != null && p.isFailed) p.failureReason!,
-                            if (p.refundedCents > 0) 'refunded ${formatMoney(p.refundedCents, currency: p.currency)}',
-                          ].join(' · '),
-                          style: Theme.of(context).textTheme.bodySmall,
+                        Expanded(
+                          child: Text(
+                            [
+                              p.planName,
+                              _dateYear(p.createdAt),
+                              p.provider,
+                              if (p.failureReason != null && p.isFailed) p.failureReason!,
+                              if (p.refundedCents > 0) 'refunded ${formatMoney(p.refundedCents, currency: p.currency)}',
+                            ].join(' · '),
+                            style: text.bodySmall,
+                          ),
                         ),
+                        const SizedBox(width: 8),
+                        StatusPill(p.statusText, color: _paymentColor(p.status)),
                       ],
                     ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(formatMoney(p.amountCents, currency: p.currency)),
-                      const SizedBox(height: 2),
-                      StatusPill(p.statusText, color: _paymentColor(p.status)),
-                      if (p.status == 'succeeded' || p.status == 'partially_refunded')
-                        TextButton(onPressed: () => _refund(p), child: const Text('Refund')),
+                    if (p.status == 'succeeded' || p.status == 'partially_refunded') ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: OutlinedButton(onPressed: () => _refund(p), child: const Text('Refund')),
+                      ),
                     ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-      ];
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
 }
 
 class _AdminSettingsTab extends ConsumerStatefulWidget {

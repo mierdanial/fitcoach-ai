@@ -89,7 +89,7 @@ void main() {
     server.routes['GET /workspaces/w1/invitations'] = (_) => [];
 
     await pumpPlatform(tester, server, const RoleGate(), size: const Size(390, 1600));
-    expect(find.text('How will you use FitCoach?'), findsOneWidget);
+    expect(find.text('How will you use CoachRing?'), findsOneWidget);
 
     await tester.tap(find.text('I own or run a gym'));
     await tester.pumpAndSettle();
@@ -105,7 +105,7 @@ void main() {
 
     expect(find.byType(BusinessShell), findsOneWidget);
     expect(find.text('Trainer load'), findsOneWidget); // gym dashboard first
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Team'));
+    await openNav(tester, 'Team');
     await tester.pumpAndSettle();
     expect(find.text('Adam Trainer'), findsOneWidget);
     expect(server.requests, containsAllInOrder([
@@ -175,7 +175,7 @@ void main() {
       return created;
     };
     await pumpPlatform(tester, server, const RoleGate());
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Team'));
+    await openNav(tester, 'Team');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Invite'));
     await tester.pumpAndSettle();
@@ -197,7 +197,7 @@ void main() {
 
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text('How will you use FitCoach?'), findsOneWidget);
+    expect(find.text('How will you use CoachRing?'), findsOneWidget);
   });
 
   testWidgets('client keeps the existing app with coaching menu entries', (tester) async {
@@ -206,11 +206,16 @@ void main() {
     await pumpPlatform(tester, server, const RoleGate(), overrides: [
       fitCoachProvider.overrideWith(() => TestCoachController(populatedState())),
     ]);
-    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.tap(find.byTooltip('Account menu'));
     await tester.pumpAndSettle();
     expect(find.text('Invitations'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-    expect(find.text('Workout log'), findsOneWidget); // existing feature kept
+    expect(find.text('2'), findsWidgets); // on the menu entry and the avatar
+    await tester.tapAt(const Offset(5, 400)); // close the menu
+    await tester.pumpAndSettle();
+    await openNav(tester, 'Workout log'); // existing feature kept
+    expect(find.text('Workout log'), findsWidgets);
+    await openNav(tester, 'Appointments'); // coaching pages in the same navigation
+    expect(tester.takeException(), isNull);
     expect(tester.takeException(), isNull);
   });
 }
